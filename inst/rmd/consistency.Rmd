@@ -1,0 +1,256 @@
+---
+title: "Relatorio de Consistencia"
+output:
+  html_document:
+    self_contained: yes
+    toc: yes
+    toc_float: yes
+    toc_depth: 5
+editor_options:
+  chunk_output_type: inline
+---
+
+```{=html}
+<style type="text/css">
+.main-container {
+  max-width: 100% !important;
+  margin: auto;
+}
+</style>
+```
+![](logo-6.png)\
+ 
+
+**Usuario**:`r  Sys.getenv('USERNAME')`
+
+**Date**: `r format(Sys.time(), '%d %B %Y')`
+
+**Autor**: Eduardo Girardi
+
+ 
+
+## Fustes duplicados
+
+```{r duplicados, echo = F, warning = F}
+#indexador arvore
+ia <- c(im, "linha", "arvore")
+
+dp <- bd %>% 
+  dplyr::filter(fuste == 1) %>%
+  dplyr::group_by(dplyr::across(tidyselect::all_of(ia))) %>% 
+  dplyr::mutate(n = dplyr::n()) %>% 
+  dplyr::filter(n > 1) %>% 
+  dplyr::select(-dplyr::starts_with("c_"))
+
+
+
+if (nrow(dp) > 0) {
+ DT::datatable(dp, rownames = F, filter = 'top')  
+} else {
+  print("Nenhum fuste duplicado.")
+}
+
+
+```
+
+## Intensidades amostrais
+
+```{r itensidade, echo = F, warning = F}
+
+int_am <- samp_int(bd, 
+                   im = im,
+                   ie = ie,
+                   it = it)
+
+int_am <- janitor::adorn_totals(int_am)
+
+
+DT::datatable(int_am, 
+              colnames = c(ie, "numero de parcelas [n]", "area plantada [ha]", "intensidade amostral [ha/parc]"),
+              rownames = F, 
+              filter = 'top') %>% 
+  DT::formatRound(purrr::map_lgl(.$x$data, is.numeric), digits = 2)
+
+```
+
+## Codigos qualitativos
+
+```{r codigos, echo = F, warning = F}
+cq <- table(tidyr::replace_na(bd$cod2, "."), tidyr::replace_na(bd$cod1, "."))
+cq <- as.data.frame.matrix(cq)
+cq <- data.frame(cod = row.names(cq), cq)
+cq <- janitor::adorn_totals(cq)
+
+DT::datatable(cq, rownames = FALSE, options = list(pageLength = 30)) %>% 
+  DT::formatStyle(columns = 1, fontWeight = 'bold')
+```
+
+## Lados, area e inclinacao
+
+```{r lados, echo = F, warning = F}
+
+il <- c(im, "lado1", "lado2", "area_parc", "inc1", "inc2")
+
+lai <- bd %>% 
+  dplyr::select(tidyselect::all_of(il)) %>%
+  dplyr::distinct_all() %>% 
+  dplyr::mutate(lado1 = lado1/10,
+                lado2 = lado2/10)
+
+DT::datatable(lai,  rownames = FALSE, filter = 'top',
+              colnames = c(im, "lado1 [m]", "lado2 [m]", "area da parcela [m²]", "inclinação1 [°]", "inclinação2 [°]")) %>% 
+  DT::formatRound(c("lado1", "lado2", "area_parc", "inc1", "inc2"), digits = 1)
+
+```
+
+## Covas, arvores e fustes
+
+```{r arvores, echo = F, warning = F}
+
+il <- c(im, "area_parc", "covas", "arvores", "fustes")
+
+den <- bd %>% 
+  dplyr::select(tidyselect::all_of(il)) %>%
+  dplyr::distinct_all()
+
+DT::datatable(den,  rownames = FALSE, filter = 'top',
+              colnames = c(im, "area da parcela [m²]", "covas [n/ha]", "arvores [n/ha]", "fustes [n/ha]")) %>% 
+  DT::formatRound(c("area_parc", "covas", "arvores", "fustes"), digits = 0)
+
+```
+
+
+
+```{r, echo=FALSE,include = FALSE}
+# You need this code to conduct the magic dependences attaching...
+DT::datatable(matrix())
+```
+
+
+## Histograma classe diametrica
+
+```{r histograma, results = 'asis', echo = F, warning = F}
+
+#clean data
+codigos_sujos <- c("ZA", "Z", "Y", "CA", "CR", "M", "N", "F")
+
+bdp <- bd %>% 
+  dplyr::filter(!(cod1 %in% codigos_sujos)) %>% 
+  dplyr::filter(!(cod2 %in% codigos_sujos)) %>% 
+  dplyr::filter(!(cod1 == "D" & dap <= 0)) %>% 
+  dplyr::filter(!(cod2 == "D" & dap <= 0))
+
+#campo estrato
+bdp <- bdp %>% 
+  tidyr::unite("estrato", tidyselect::all_of(ie), remove = F)
+
+#classes de dap
+bdp <- bdp %>% 
+  dplyr::mutate(classe_dap = cut(bdp$dap, seq(0, max(bd$dap)+5, 5)))
+
+
+#funcao plot
+plot_diametro <- function(x) {
+  
+  p1 <- ggplot2::ggplot(x, ggplot2::aes(x = classe_dap)) + 
+    ggplot2::geom_bar() +
+    ggplot2::theme_minimal()
+  
+  rx <- x %>% 
+    dplyr::group_by(dplyr::across(tidyselect::all_of(im))) %>% 
+    dplyr::summarize(dap_min = min(dap),
+                     dap_med = mean(dap),
+                     dap_max = max(dap),
+                     dap_cv = sd(dap)/dap_med*100,
+                     dap_ima = dap_med/max(idade),
+                     n = dplyr::n())
+  
+  cat("\n", sep = "")
+  cat("\n#####", unique(x$estrato), "\n")
+  cat("\n", sep = "")
+  print(p1)
+  cat("\n", sep = "")
+  cat(knitr::knit_print(DT::datatable(rx,  rownames = FALSE, filter = 'top', width = "100%") %>% 
+                          DT::formatRound(c("dap_min", "dap_med", "dap_max", "dap_cv", "dap_ima"), digits = 1)))
+  # cat(knitr::knit_print(DT::datatable(rx, rownames = FALSE, filter = 'top',
+  #              colnames = c(im, "h_min [cm]", "h_med [cm]", "h_max [cm]", "h_cv [cm]", "h_ima [cm/ano]", "n_observacoes [n]")) %>%
+  #          DT::formatRound(c("h_min", "h_med", "h_max", "h_cv", "h_ima"), digits = 1)))
+  cat("\n", sep = "")
+  cat("  \n\n  __________________  ", sep = "")
+
+ 
+  
+}
+
+cat("\n", sep = "")
+print(paste0("Estrato: ", paste(ie, collapse = "_")))
+cat("\n", sep = "")
+
+#split e plot
+bdp <- bdp %>% 
+  dplyr::group_split(dplyr::across(tidyselect::all_of(ie))) %>% 
+  purrr::map(plot_diametro)
+
+```
+
+## Relacao d/h
+
+```{r d_h, results = 'asis', echo = F, warning = F}
+
+#clean data
+codigos_sujos <- c("ZA", "Z", "Y", "CA", "CR", "M", "N", "F", "Q", "V", "W", "D")
+
+bdp <- bd %>% 
+  dplyr::filter(!(cod1 %in% codigos_sujos)) %>% 
+  dplyr::filter(!(cod2 %in% codigos_sujos)) %>% 
+  dplyr::filter(h > 0)
+
+#campo estrato
+bdp <- bdp %>% 
+  tidyr::unite("estrato", tidyselect::all_of(ie), remove = F)
+
+#funcao plot
+plot_diametro <- function(x) {
+  
+  p1 <- ggplot2::ggplot(x, ggplot2::aes(x = dap, y = h)) + 
+    ggplot2::geom_point(alpha = 0.8) +
+    ggplot2::lims(x = c(0, NA), y= c(0, NA)) +
+    ggplot2::theme_minimal()
+  
+  rx <- x %>% 
+    dplyr::group_by(dplyr::across(tidyselect::all_of(im))) %>% 
+    dplyr::summarize(h_min = min(h),
+                     h_med = mean(h),
+                     h_max = max(h),
+                     h_cv = sd(h)/h_med*100,
+                     h_ima = h_med/max(idade),
+                     n = dplyr::n())
+  
+  cat("\n", sep = "")
+  cat("\n#####", unique(x$estrato), "\n")
+  cat("\n", sep = "")
+  print(p1)
+  cat("\n", sep = "")
+  cat(knitr::knit_print(DT::datatable(rx,  rownames = FALSE, filter = 'top', width = "100%") %>% 
+                          DT::formatRound(c("h_min", "h_med", "h_max", "h_cv", "h_ima"), digits = 1)))
+  # cat(knitr::knit_print(DT::datatable(rx, rownames = FALSE, filter = 'top',
+  #              colnames = c(im, "h_min [cm]", "h_med [cm]", "h_max [cm]", "h_cv [cm]", "h_ima [cm/ano]", "n_observacoes [n]")) %>%
+  #          DT::formatRound(c("h_min", "h_med", "h_max", "h_cv", "h_ima"), digits = 1)))
+  cat("\n", sep = "")
+  cat("  \n\n  __________________  ", sep = "")
+
+ 
+  
+}
+
+cat("\n", sep = "")
+print(paste0("Estrato: ", paste(ie, collapse = "_")))
+cat("\n", sep = "")
+
+
+#split e plot
+bdp <- bdp %>% 
+  dplyr::group_split(dplyr::across(tidyselect::all_of(ie))) %>% 
+  purrr::map(plot_diametro)
+
+```

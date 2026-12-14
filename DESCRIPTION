@@ -1,0 +1,33 @@
+Package: eipp
+Type: Package
+Title: Tools for processing of forest inventory plots.
+Version: 0.1.0
+Authors@R: 
+    person("Eduardo", "Girardi", , "eduardo.rgmarques@gmail.com", role = c("aut", "cre"))
+Description: Tools for processing of forest inventory plots.    
+License: GPL (>= 3)
+Encoding: UTF-8
+LazyData: true
+Imports: 
+    broom (>= 1.0.7),
+    dplyr (>= 1.0.8),
+    DT (>= 0.23),
+    furrr (>= 0.3.1),
+    future (>= 1.33.2),
+    ggplot2 (>= 3.3.1),
+    janitor (>= 2.2.0),
+    knitr (>= 1.39),
+    lubridate (>= 1.9.4),
+    magrittr,
+    patchwork (>= 1.1.1),
+    pracma (>= 2.4.4),
+    purrr (>= 0.3.4),
+    readr (>= 2.1.1),
+    rlang (>= 1.0.5),
+    rmarkdown (>= 2.14),
+    stringr (>= 1.4.0),
+    tidyr (>= 1.2.0),
+    tidyselect (>= 1.1.1)
+Depends: 
+    R (>= 4.1.2)
+Config/roxygen2/version: 8.1.0

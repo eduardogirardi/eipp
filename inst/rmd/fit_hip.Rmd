@@ -1,0 +1,793 @@
+---
+title: "Ajuste de Hipsometricas"
+output:
+  html_document:
+    self_contained: true
+    toc: true
+    toc_float: true
+    toc_depth: 5
+editor_options: 
+  chunk_output_type: inline
+---
+
+![](logo-6.png)\
+ 
+
+**Projeto**:`r  proj_name`
+
+**Usuario**:`r  Sys.getenv('USERNAME')`
+
+**Date**: `r format(Sys.time(), '%d %B %Y')`
+
+**Autor**: Eduardo Girardi
+
+\
+
+#### ***Ajuste das equações hipsometricas***
+
+\
+Neste script será ajustada 4 equações hipsometricas:\
+\
+\
+
+-   **Scolforo**
+
+$ln(h) = \beta_{0} + \beta_{1}ln(H_{d}) + \beta_{2}ln(\frac{D_{g}}{dap}) + \beta_{3}\frac{1}{dap} + \beta_{4}\frac{1}{dap.I}$\
+
+-   **Scolforo Simplificada**
+
+$ln(h) = \beta_{0} + \beta_{1}ln(H_{d}) + \beta_{2}ln(\frac{D_{g}}{dap}) + \beta_{3}\frac{1}{dap}$\
+
+-   **Curtis**
+
+$ln(h) = \beta_{0} + \beta_{1}ln(\frac{1}{dap})$\
+
+-   **Pettersen**
+
+$ln(h) = \beta_{0} + \beta_{1}ln(dap) + \beta_{2}ln(dap)^{2}$
+
+\
+\
+
+```{r definefun, include=FALSE}
+
+plot_exp <- function(data, x_var, y_var, title) {
+  x_var <- rlang::enquo(x_var)
+  y_var <- rlang::enquo(y_var)
+
+  ggplot2::ggplot(data = data, ggplot2::aes(x = !!x_var, y = !!y_var)) + 
+    ggplot2::geom_point(alpha = 0.3) +
+    ggplot2::labs(subtitle = title) +
+    ggplot2::lims(x = c(0,NA), y = c(0,NA)) +
+    ggplot2::theme_minimal()
+}
+
+# jdt <- function(model, adt){
+#   df <- cbind(adt[,(names(adt) %in% names(ggplot2::fortify(model))) == F], ggplot2::fortify(model))
+#   return(df)
+# }
+
+coefdt <- function(model, lstest, modelname){
+  df <- broom::tidy(model, quick = T) %>% 
+    dplyr::select(1:2) %>%  
+    tidyr::pivot_wider(names_from = term, values_from = estimate) %>% 
+    dplyr::bind_cols(glance_log(model)) %>% 
+    dplyr::mutate(est = lstest,
+           model = modelname) %>% 
+    dplyr::select(model, est, tidyselect::everything())
+  return(df)
+}
+
+```
+
+```{r checkdatabase, include=FALSE}
+min_obs <- 8
+namecols <- c("dap", "h", unique(c(estrato[[1]], estrato[[2]])))
+
+if(any((namecols %in% names(base)) == F)){
+  stop("Nao exitem as variaveis necessarias - dap e h variaveis de estrato")
+}
+
+if(is.numeric(base$dap) == F & is.numeric(base$h) == F){
+  stop("As variaveis dap e h nao sao numericas")
+}
+```
+
+------------------------------------------------------------------------
+
+#### ***Estratificacao***
+
+\
+Para os modelos de Scolforo será utilizado o estrato:\
+***`r estrato[[1]]`***\
+\
+Para os modelos de Curtis e Pettersen será utilizado o estrato:\
+***`r estrato[[2]]`***\
+\
+\
+
+------------------------------------------------------------------------
+
+#### ***Resumo dos dados de ajuste***
+
+##### ***Scolforo***
+
+\
+
+```{r resume base1, echo=FALSE, warning = F, message = F}
+resumebase1 <- base %>% 
+  dplyr::group_by(dplyr::across(tidyselect::all_of(estrato[[1]]))) %>% 
+  dplyr::summarise( min_h.dap = min(h/dap), 
+                    max_h.dap = max(h/dap), 
+                    mean_h.dap = mean(h/dap), 
+                    sd_h.dap = sd(h/dap), 
+                    n_obs = dplyr::n())
+
+DT::datatable(resumebase1, 
+              colnames = gsub("[.]", "/", names(resumebase1)),
+              rownames = F, 
+              filter = 'top') %>% 
+  DT::formatRound(purrr::map_lgl(.$x$data, is.numeric), digits = 2)
+
+# knitr::kable(resumebase1,
+#              col.names = gsub("[.]", "/", names(resumebase1)),
+#              digits = 2)
+
+resumebase2 <- base %>% 
+  dplyr::group_by(dplyr::across(tidyselect::all_of(estrato[[1]]))) %>% 
+  dplyr::summarise( min_h = min(h), 
+                    max_h = max(h), 
+                    mean_h = mean(h), 
+                    sd_h = sd(h),
+                    min_dap = min(dap), 
+                    max_dap = max(dap), 
+                    mean_dap = mean(dap), 
+                    sd_dap = sd(dap),
+                    n_obs = dplyr::n())
+
+DT::datatable(resumebase2, 
+              rownames = F, 
+              filter = 'top') %>% 
+  DT::formatRound(purrr::map_lgl(.$x$data, is.numeric), digits = 2)
+
+#knitr::kable(resumebase2, digits = 2)
+
+```
+
+\
+
+##### ***Curtis - Pettersen***
+
+ 
+
+```{r resume base2, echo=FALSE, warning = F, message = F}
+resumebase1 <- base %>% 
+  dplyr::group_by(dplyr::across(tidyselect::all_of(estrato[[2]]))) %>% 
+  dplyr::summarise( min_h.dap = min(h/dap),
+                    max_h.dap = max(h/dap), 
+                    mean_h.dap = mean(h/dap), 
+                    sd_h.dap = sd(h/dap), 
+                    n_obs = dplyr::n())
+
+DT::datatable(resumebase1, 
+              colnames = gsub("[.]", "/", names(resumebase1)),
+              rownames = F, 
+              filter = 'top') %>% 
+  DT::formatRound(purrr::map_lgl(.$x$data, is.numeric), digits = 2)
+
+# knitr::kable(resumebase1,
+#              col.names = gsub("[.]", "/", names(resumebase1)),
+#              digits = 2)
+
+resumebase2 <- base %>% 
+  dplyr::group_by(dplyr::across(tidyselect::all_of(estrato[[2]]))) %>% 
+  dplyr::summarise( min_h = min(h),
+                    max_h = max(h), 
+                    mean_h = mean(h), 
+                    sd_h = sd(h),
+                    min_dap = min(dap),
+                    max_dap = max(dap), 
+                    mean_dap = mean(dap), 
+                    sd_dap = sd(dap),
+                    n_obs = dplyr::n())
+
+DT::datatable(resumebase2, 
+              rownames = F, 
+              filter = 'top') %>% 
+  DT::formatRound(purrr::map_lgl(.$x$data, is.numeric), digits = 2)
+
+#knitr::kable(resumebase2, digits = 2)
+
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Grafico exploratorio h x dap***
+
+ 
+
+##### ***Scolforo***
+
+\
+
+```{r graficoexp1, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+#add estrato to base
+base <- base %>%
+  dplyr::mutate(est1 = paste(!!!rlang::syms(estrato[[1]]), sep = "_"))
+
+#create list of stratum
+lstest1 <- sort(unique(base$est1))
+
+for(i in lstest1){
+  cat("\n#####", i, "\n")
+  plotdt <- base %>% dplyr::filter(est1 == i)
+  plt <- plot_exp(plotdt, dap, h, NULL)
+  print(plt)
+  cat("\n")
+}
+```
+
+ 
+
+##### ***Curtis - Pettersen***
+
+\
+
+```{r graficoexp2, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+#add estrato to base
+base <- base %>%
+  dplyr::mutate(est2 = paste(!!!rlang::syms(estrato[[2]]), sep = "_"))
+
+#create list of stratum
+lstest2 <- sort(unique(base$est2))
+
+for(i in lstest2){
+  cat("\n#####", i, "\n")
+  plotdt <- base %>% dplyr::filter(est2 == i)
+  plt <- plot_exp(plotdt, dap, h, NULL)
+  print(plt)
+  cat("\n")
+}
+
+
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Scolforo***
+
+$ln(h) = \beta_{0} + \beta_{1}ln(H_{d}) + \beta_{2}ln(\frac{d_{g}}{dap}) + \beta_{3}\frac{1}{dap} +\beta_{4}\frac{1}{dap.I}$
+
+\
+\
+
+```{r model1, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+
+#check variables
+essec <- c("hdom", "dg", "idade")
+if( !all((essec %in% names(base))) ){
+  cat("\nNao exitem as variaveis necessarias para o modelo MAF - hdom, dg, idade\n")
+  message("Nao exitem as variaveis necessarias para o modelo MAF - hdom, dg, idade")
+} else {
+  
+  #run model by stratum
+  maf <- base %>%
+    dplyr::mutate(dg_dap = dg/dap,
+                  inv_dap.idade = 1/(dap*idade),
+                  inv_dap = 1/dap) %>% 
+    dplyr::filter(!is.na(dg) & dg > 0) %>% 
+    dplyr::filter(!is.na(idade) & idade > 0) %>%
+    dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+    split(.$est1) %>% 
+    purrr::discard(~ nrow(.x) < min_obs) %>% 
+    purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$idade)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$hdom)) <= 2) %>% 
+    purrr::map(~ lm(log(h) ~ log(hdom) + log(dg_dap) + inv_dap + inv_dap.idade , data = .))
+  
+  #split additional data
+  adt_maf <- base %>% 
+    dplyr::select(est1, h, hdom, dg, dap, idade) %>% 
+    dplyr::filter(!is.na(dg) & dg > 0) %>% 
+    dplyr::filter(!is.na(idade) & idade > 0) %>%
+    dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+    split(.$est1)  %>% 
+    purrr::discard(~ nrow(.x) < min_obs) %>% 
+    purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$idade)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$hdom)) <= 2)
+  
+  if(length(maf) < 1) {
+    cat("\nNao exitem variabilidade de hdom ou dg ou idade para ajuste do modelo de Scolvoro\n")
+    message("Nao exitem variabilidade de hdom ou dg ou idade para ajuste do modelo de Scolvoro")
+    
+  } else{
+    
+    for(k in seq(1:length(maf))){
+      cat("\n#####", names(maf)[k], "\n")
+      
+      print(knitr::kable(broom::tidy(maf[[k]]), digits = c(5, 5, 5, 2, 100), caption = "coefficients statistics"))
+      cat("\n", sep = "")
+      
+      print(knitr::kable(glance_log(maf[[k]]), caption = "model statistics"))
+      cat("\n", sep = "")
+      
+      psnorm <- plot_norm(maf[[k]], title = "normality of residuals", ncol = 2)
+      print(psnorm$resume)
+      
+      psresid <- plot_resid(maf[[k]], title = names(maf)[k], ncol = 2, delog = T)
+      print(psresid$Presid_fit + patchwork::plot_annotation(subtitle = "Residue plots"))
+      print(psresid$Presid_obs)
+      print(psresid$Sresid_fit)
+      print(psresid$obs_fit)
+      
+      psresidVI <- plot_resid_ev(x = maf[[k]], data = adt_maf[[k]], delog = T, exp_variables = c("hdom", "dap", "idade"))
+      print(psresidVI$hdom)
+      print(psresidVI$dap)
+      print(psresidVI$idade)
+      
+      disperP <- plot_dispersion(x = maf[[k]], data = adt_maf[[k]], delog = T, exp_variables = "dap")
+      print(disperP$dap)
+      cat("  \n\n  __________________  ", sep = "")
+    }
+  }
+}
+
+```
+
+```{r model1_writefiles, echo=FALSE, warning = F, message = F}
+#create folders
+coefsdir <- paste0(path_outputs,"\\01_coefs")
+dir.create(coefsdir, recursive = T, showWarnings = F)
+
+modeldir <- paste0(path_outputs,"\\02_model")
+dir.create(modeldir, recursive = T, showWarnings = F)
+
+basedir <- paste0(path_outputs,"\\03_database")
+dir.create(basedir, recursive = T, showWarnings = F)
+
+#split additional data
+adt_base <- base %>% 
+  dplyr::filter(!is.na(dg) & dg > 0) %>% 
+  dplyr::filter(!is.na(idade) & idade > 0) %>%
+  dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+  split(.$est1) %>% 
+  purrr::discard(~ nrow(.x) < min_obs) %>% 
+  purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+  purrr::discard(~ length(unique(.x$idade)) <= 2) %>% 
+  purrr::discard(~ length(unique(.x$hdom)) <= 2)
+
+if(length(maf) < 1) {
+    cat("\nNao exitem variabilidade de hdom ou dg ou idade para ajuste do modelo de Scolvoro\n")
+    message("Nao exitem variabilidade de hdom ou dg ou idade para ajuste do modelo de Scolvoro")
+    
+} else {
+  
+  #check variables
+  essec <- c("hdom", "dg", "idade")
+  if(!all((essec %in% names(base)))){
+    message("Nao exitem as variaveis necessarias para o modelo scolforo - hdom, dg, idade")
+  } else{
+    ### basedata
+    ltmaf_bd <- purrr::map2(maf, adt_base, broom::augment_columns)
+    maf_bd <- purrr::invoke(rbind, ltmaf_bd)
+    
+    readr::write_csv2(x = maf_bd, file = paste0(basedir, "\\basedata_scolforo.csv"))
+    #saveRDS(maf_bd, file = paste0(basedir, "\\basedata_scolforo.rds"))
+    
+    ### coefs
+    ltsnamesest <- as.list(names(maf))
+    ltmaf_coefs <- purrr::map2(maf, ltsnamesest, coefdt, modelname = "scolforo")
+    maf_coefs <- purrr::invoke(rbind, ltmaf_coefs) %>% 
+      tidyr::separate(col = est,
+                      into = estrato[[1]],
+                      sep = "_") %>% 
+      dplyr::rename("b0" = `(Intercept)`,
+                    "b1" = `log(hdom)`,
+                    "b2" = `log(dg_dap)`,
+                    "b3" = inv_dap,
+                    "b4" = inv_dap.idade)
+    
+    readr::write_csv2(x = maf_coefs, file = paste0(coefsdir, "\\coefs_scolforo.csv"))
+    
+    ### models
+    saveRDS(maf, file = paste0(modeldir, "\\models_scolforo.rds"))
+  }
+}
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Scolforo Simplificada***
+
+$ln(h) = \beta_{0} + \beta_{1}ln(H_{d}) + \beta_{2}ln(\frac{d_{g}}{dap}) + \beta_{3}\frac{1}{dap}$
+
+\
+
+```{r model2, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+
+#check variables
+essec <- c("hdom", "dg")
+if(!all((essec %in% names(base)))){
+  cat("\nNao exitem as variaveis necessarias para o modelo scolforo simp. - hdom, dg \n")
+  message("Nao exitem as variaveis necessarias para o modelo scolforo simp. - hdom, dg")
+} else{
+  
+  #run model by stratum
+  mafsim <- base %>%
+    dplyr::mutate(dg_dap = dg/dap,
+                  inv_dap = 1/dap) %>% 
+    dplyr::filter(!is.na(dg) & dg > 0) %>% 
+    dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+    split(.$est1) %>%
+    purrr::discard(~ nrow(.x) < min_obs) %>%
+    purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$hdom)) <= 2) %>%
+    purrr::map(~ lm(log(h) ~ log(hdom) + log(dg_dap) + inv_dap, data = .))
+  
+  #split additional data
+  adt_mafsim <- base %>% 
+    dplyr::select(est1, h, hdom, dg, dap) %>% 
+    dplyr::filter(!is.na(dg) & dg > 0) %>% 
+    dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+    split(.$est1) %>% 
+    purrr::discard(~ nrow(.x) < min_obs) %>% 
+    purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+    purrr::discard(~ length(unique(.x$hdom)) <= 2)
+  
+  if(length(mafsim) < 1) {
+    cat("\nNao exitem variabilidade de hdom ou dg para ajuste do modelo de Scolvoro Simplificado\n")
+    message("Nao exitem variabilidade de hdom ou dg para ajuste do modelo de Scolvoro Simplificado")
+  } else {
+    
+    
+    
+    for(k in seq(1:length(mafsim))){
+      
+      cat("\n#####", names(mafsim)[k], "\n")
+      
+      print(knitr::kable(broom::tidy(mafsim[[k]]), digits = c(5, 5, 5, 2, 100), caption = "coefficients statistics"))
+      cat("\n", sep = "")
+      
+      print(knitr::kable(glance_log(mafsim[[k]]), caption = "model statistics"))
+      cat("\n", sep = "")
+      
+      psnorm <- plot_norm(mafsim[[k]], title = "normality of residuals", ncol = 2)
+      print(psnorm$resume)
+      
+      psresid <- plot_resid(mafsim[[k]], title = names(mafsim)[k], ncol = 2, delog = T)
+      print(psresid$Presid_fit + patchwork::plot_annotation(subtitle = "Residue plots"))
+      print(psresid$Presid_obs)
+      print(psresid$Sresid_fit)
+      print(psresid$obs_fit)
+      
+      psresidVI <- plot_resid_ev(x = mafsim[[k]], data = adt_mafsim[[k]], delog = T, exp_variables = c("hdom", "dap"))
+      print(psresidVI$hdom)
+      print(psresidVI$dap)
+      
+      disperP <- plot_dispersion(x = mafsim[[k]], data = adt_mafsim[[k]], delog = T, exp_variables = "dap")
+      print(disperP$dap)
+      
+      cat("  \n\n  __________________  ", sep = "")
+    }
+  }
+}
+```
+
+```{r model2_writefiles, echo=FALSE, warning = F, message = F}
+
+#split additional data
+adt_base <- base %>% 
+  dplyr::filter(!is.na(dg) & dg > 0) %>% 
+  dplyr::filter(!is.na(hdom) & hdom > 0) %>%
+  split(.$est1) %>% 
+  purrr::discard(~ nrow(.x) < min_obs) %>% 
+  purrr::discard(~ length(unique(.x$dg)) <= 2) %>% 
+  purrr::discard(~ length(unique(.x$hdom)) <= 2)
+
+if(length(mafsim) < 1) {
+    cat("\nNao exitem variabilidade de hdom ou dg para ajuste do modelo de Scolvoro Simplificado\n")
+    message("Nao exitem variabilidade de hdom ou dg para ajuste do modelo de Scolvoro Simplificado")
+} else {
+  essec <- c("hdom", "dg")
+  if(!all((essec %in% names(base)))){
+    message("Nao exitem as variaveis necessarias para o modelo scolforo simp. - hdom, dg")
+  } else{
+    ### basedata
+    ltmafsim_bd <- purrr::map2(mafsim, adt_base, broom::augment_columns)
+    mafsim_bd <- purrr::invoke(rbind, ltmafsim_bd)
+    
+    readr::write_csv2(x = mafsim_bd, file = paste0(basedir, "\\basedata_scolforo_simp.csv"))
+    #saveRDS(mafsim_bd, file = paste0(basedir, "\\basedata_scolforo_simp.rds"))
+    
+    ### coefs
+    ltsnamesest <- as.list(names(mafsim))
+    ltmafsim_coefs <- purrr::map2(mafsim, ltsnamesest, coefdt, modelname = "scolforo_simp")
+    mafsim_coefs <- purrr::invoke(rbind, ltmafsim_coefs) %>% 
+      tidyr::separate(col = est,
+                      into = estrato[[1]],
+                      sep = "_") %>% 
+      dplyr::rename("b0" = `(Intercept)`,
+                    "b1" = `log(hdom)`,
+                    "b2" = `log(dg_dap)`,
+                    "b3" = inv_dap)
+    
+    readr::write_csv2(x = mafsim_coefs, file = paste0(coefsdir, "\\coefs_scolforo_simp.csv"))
+    
+    ### models
+    saveRDS(mafsim, file = paste0(modeldir, "\\models_scolforo_simp.rds"))
+  }
+}  
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Curtis***
+
+$ln(h) = \beta_{0} + \beta_{1}ln(\frac{1}{dap})$
+
+\
+
+```{r model3, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+
+#run model by stratum
+curtis <- base %>% 
+  dplyr::mutate(inv_dap = 1/dap) %>% 
+  split(.$est2) %>% 
+  purrr::discard(~ nrow(.x) < min_obs) %>%
+  purrr::map(~ lm(log(h) ~ log(inv_dap), data = .))
+
+#split additional data
+adt_curtis <- base %>% 
+  dplyr::select(est2, h, dap) %>% 
+  split(.$est2) %>% 
+  purrr::discard(~ nrow(.x) < min_obs)
+
+for(k in seq(1:length(curtis))){
+  
+  cat("\n#####", names(curtis)[k], "\n")
+  
+  print(knitr::kable(broom::tidy(curtis[[k]]), digits = c(5, 5, 5, 2, 100), caption = "coefficients statistics"))
+  cat("\n", sep = "")
+  
+  print(knitr::kable(glance_log(curtis[[k]]), caption = "model statistics"))
+  cat("\n", sep = "")
+  
+  psnorm <- plot_norm(curtis[[k]], title = "normality of residuals", ncol = 2)
+  print(psnorm$resume)
+
+  psresid <- plot_resid(curtis[[k]], title = names(curtis)[k], ncol = 2, delog = T)
+  print(psresid$Presid_fit + patchwork::plot_annotation(subtitle = "Residue plots"))
+  print(psresid$Presid_obs)
+  print(psresid$Sresid_fit)
+  print(psresid$obs_fit)
+
+  psresidVI <- plot_resid_ev(x = curtis[[k]], data = adt_curtis[[k]], delog = T, exp_variables = c("dap"))
+  print(psresidVI$dap)
+
+  disperP <- plot_dispersion(x = curtis[[k]], data = adt_curtis[[k]], delog = T, exp_variables = "dap")
+  print(disperP$dap)
+  
+  cat("  \n\n  __________________  ", sep = "")
+}
+
+```
+
+```{r model3_writefiles, echo=FALSE, warning = F, message = F}
+
+
+#split additional data
+adt_base <- base %>% 
+  split(.$est2) %>% 
+  purrr::discard(~ nrow(.x) < min_obs)
+
+### basedata
+ltcurtis_bd <- purrr::map2(curtis, adt_base, broom::augment_columns)
+curtis_bd <- purrr::invoke(rbind, ltcurtis_bd)
+
+readr::write_csv2(x = curtis_bd, file = paste0(basedir, "\\basedata_curtis.csv"))
+#saveRDS(curtis_bd, file = paste0(basedir, "\\basedata_curtis.rds"))
+
+### coefs
+ltsnamesest <- as.list(names(curtis))
+ltcurtis_coefs <- purrr::map2(curtis, ltsnamesest, coefdt, modelname = "curtis")
+curtis_coefs <- purrr::invoke(rbind, ltcurtis_coefs) %>% 
+  tidyr::separate(col = est,
+                  into = estrato[[2]],
+                  sep = "_") %>% 
+  dplyr::rename("b0" = `(Intercept)`,
+                "b1" = `log(inv_dap)`)
+
+readr::write_csv2(x = curtis_coefs, file = paste0(coefsdir, "\\coefs_curtis.csv"))
+
+### models
+saveRDS(curtis, file = paste0(modeldir, "\\models_curtis.rds"))
+
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Pettersen***
+
+$ln(h) = \beta_{0} + \beta_{1}ln(dap) + \beta_{2}ln(dap)^{2}$
+
+\
+
+```{r model4, echo=FALSE, warning = F, message = F, fig.height = 5, fig.width = 7, fig.align = "center", results='asis'}
+
+#run model by stratum
+pettersen <- base %>% 
+  dplyr::mutate(ln_dap2 = log(dap)**2) %>% 
+  split(.$est2) %>% 
+  purrr::discard(~ nrow(.x) < min_obs) %>%
+  purrr::map(~ lm(log(h) ~ log(dap) + ln_dap2, data = .))
+
+#split additional data
+adt_pettersen <- base %>% 
+  dplyr::select(est2, h, dap) %>% 
+  split(.$est2) %>% 
+  purrr::discard(~ nrow(.x) < min_obs)
+
+for(k in seq(1:length(pettersen))){
+  
+  cat("\n#####", names(pettersen)[k], "\n")
+  
+  print(knitr::kable(broom::tidy(pettersen[[k]]), digits = c(5, 5, 5, 2, 100), caption = "coefficients statistics"))
+  cat("\n", sep = "")
+  
+  print(knitr::kable(glance_log(pettersen[[k]]), caption = "model statistics"))
+  cat("\n", sep = "")
+  
+  psnorm <- plot_norm(pettersen[[k]], title = "normality of residuals", ncol = 2)
+  print(psnorm$resume)
+  
+  psresid <- plot_resid(pettersen[[k]], title = names(pettersen)[k], ncol = 2, delog = T)
+  print(psresid$Presid_fit + patchwork::plot_annotation(subtitle = "Residue plots"))
+  print(psresid$Presid_obs)
+  print(psresid$Sresid_fit)
+  print(psresid$obs_fit)
+  
+  psresidVI <- plot_resid_ev(x = pettersen[[k]], data = adt_pettersen[[k]], delog = T, exp_variables = c("dap"))
+  print(psresidVI$dap)
+  
+  disperP <- plot_dispersion(x = pettersen[[k]], data = adt_pettersen[[k]], delog = T, exp_variables = "dap")
+  print(disperP$dap)
+  
+  cat("  \n\n  __________________  ", sep = "")
+}
+
+```
+
+```{r model4_writefiles, echo=FALSE, warning = F, message = F}
+
+### basedata
+
+ltpettersen_bd <- purrr::map2(pettersen, adt_base, broom::augment_columns)
+pettersen_bd <- purrr::invoke(rbind, ltpettersen_bd)
+
+readr::write_csv2(x = pettersen_bd, file = paste0(basedir, "\\basedata_pettersen.csv"))
+#saveRDS(pettersen_bd, file = paste0(basedir, "\\basedata_pettersen.rds"))
+
+### coefs
+ltsnamesest <- as.list(names(pettersen))
+ltpettersen_coefs <- purrr::map2(pettersen, ltsnamesest, coefdt, modelname = "pettersen")
+pettersen_coefs <- purrr::invoke(rbind, ltpettersen_coefs)%>% 
+  tidyr::separate(col = est,
+                  into = estrato[[2]],
+                  sep = "_") %>% 
+  dplyr::rename("b0" = `(Intercept)`,
+                "b1" = `log(dap)`,
+                "b2" = ln_dap2)
+
+readr::write_csv2(x = pettersen_coefs, file = paste0(coefsdir, "\\coefs_pettersen.csv"))
+
+### models
+saveRDS(pettersen, file = paste0(modeldir, "\\models_pettersen.rds"))
+
+```
+
+\
+
+------------------------------------------------------------------------
+
+#### ***Comparativo estatisticas do modelo***
+
+##### ***Scolforo***
+
+\
+
+```{r compare1, echo=FALSE, results='asis'}
+
+if(exists("maf_coefs") & exists("mafsim_coefs")){
+  compare_g1 <- dplyr::bind_rows(maf_coefs, mafsim_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[1]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[1]])), model)
+  
+} else if (exists("maf_coefs") & !exists("mafsim_coefs")){
+  compare_g1 <- dplyr::bind_rows(maf_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[1]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[1]])), model)
+  
+} else if (!exists("maf_coefs") & exists("mafsim_coefs")){
+  compare_g1 <- dplyr::bind_rows(mafsim_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[1]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[1]])), model)
+} 
+
+if (exists("compare_g1")) {
+  statcols <- c("r.squared", "adj.r.squared", "sigma", "sigmaP", "statistic",
+                "p.value", "df", "logLik", "AIC", "BIC", "deviance", 
+                "df.residual", "nobs")
+  
+  print(knitr::kable(dplyr::arrange (dplyr::select(compare_g1, "model", estrato[[1]], statcols),
+                               dplyr::across(tidyselect::all_of(estrato[[1]])), model), row.names = F))
+  cat("\n", sep = "")
+  
+  print(knitr::kable(dplyr::arrange(dplyr::select(compare_g1, -statcols),
+                              model, dplyr::across(tidyselect::all_of(estrato[[1]]))), row.names = F))
+  cat("\n", sep = "")
+} else{
+  cat("\n Não foram gerados modelos de Scolforo e Scolforo Simplificado \n")
+  message("Não foram gerados modelos de scolforo")
+}
+
+```
+
+##### ***Curtis-Pettersen***
+
+ 
+
+```{r compare2, echo=FALSE, results='asis'}
+
+
+if(exists("pettersen_coefs") & exists("curtis_coefs")){
+  compare_g2 <- dplyr::bind_rows(pettersen_coefs, curtis_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[2]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[2]])), model)
+  
+} else if (exists("pettersen_coefs") & !exists("curtis_coefs")){
+  compare_g2 <- dplyr::bind_rows(pettersen_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[2]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[2]])), model)
+  
+} else if (!exists("pettersen_coefs") & exists("curtis_coefs")){
+  compare_g2 <- dplyr::bind_rows(curtis_coefs) %>%
+    dplyr::select(model, tidyselect::all_of(estrato[[2]]), tidyselect::everything()) %>% 
+    dplyr::arrange(dplyr::across(tidyselect::all_of(estrato[[2]])), model)
+}
+
+if (exists("compare_g2")) {
+  
+  statcols <- c("r.squared", "adj.r.squared", "sigma", "sigmaP", "statistic",
+                "p.value", "df", "logLik", "AIC", "BIC", "deviance", 
+                "df.residual", "nobs")
+  cat("\n", sep = "")
+  
+  print(knitr::kable(dplyr::arrange (dplyr::select(compare_g2, "model", estrato[[2]], statcols),
+                               dplyr::across(tidyselect::all_of(estrato[[2]])), model), row.names = F))
+  cat("\n", sep = "")
+  
+  print(knitr::kable(dplyr::arrange(dplyr::select(compare_g2, -statcols),
+                              model, dplyr::across(tidyselect::all_of(estrato[[2]]))), row.names = F))
+  cat("\n", sep = "")
+  
+} else {
+  
+  cat("\n Não foram gerados modelos de Pettersen e Curtis \n")
+  message("Não foram gerados modelos de Pettersen e Curtis")
+}
+```
+
+\
+
+------------------------------------------------------------------------
