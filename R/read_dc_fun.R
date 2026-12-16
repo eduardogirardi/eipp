@@ -31,8 +31,13 @@
 #' \cr
 #' Não importa a nomenclatura dos campos no arquivo xlsx, mas sim a sua posição:
 #' as 22 primeiras colunas recebem os nomes acima. \cr
-#' Colunas além da 22ª são mantidas no final, com os nomes limpos por
-#' \code{\link[janitor]{make_clean_names}}. \cr
+#' \cr
+#' \strong{Variáveis adicionais:} qualquer outra variável pode ser incluída
+#' após a última coluna obrigatória (\strong{cod2}). Essas variáveis são
+#' mantidas no resultado, com o tipo detectado na leitura e os nomes limpos por
+#' \code{\link[janitor]{make_clean_names}} (sem acentos, espaços ou
+#' caracteres especiais). \cr
+#' \cr
 #' Os valores \code{"."}, \code{"NA"}, \code{" "} e \code{"-"} são lidos como \code{NA}. \cr
 #' O campo \strong{data_medicao} aceita data nativa do Excel ou texto nos formatos
 #' \code{dd/mm/aaaa} e \code{aaaa-mm-dd}. \cr
@@ -45,7 +50,10 @@
 #' @param guess_max número máximo de linhas usadas para detectar o tipo das colunas
 #' @param ... outros argumentos da \code{\link[readxl]{read_xlsx}} (ex.: \code{range})
 #'
-#' @return um tibble com as variáveis padronizadas, nos tipos descritos acima
+#' @return um tibble com as variáveis padronizadas, nos tipos descritos acima,
+#'   seguidas das variáveis adicionais
+#'
+#' @seealso \code{\link{read_cad}}
 #'
 #' @examples
 #' \dontrun{

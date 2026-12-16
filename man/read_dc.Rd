@@ -18,7 +18,8 @@ read_dc(file, sheet = 1, skip = 0, guess_max = 1e+05, ...)
 \item{...}{outros argumentos da \code{\link[readxl]{read_xlsx}} (ex.: \code{range})}
 }
 \value{
-um tibble com as variáveis padronizadas, nos tipos descritos acima
+um tibble com as variáveis padronizadas, nos tipos descritos acima,
+  seguidas das variáveis adicionais
 }
 \description{
 Esta função lê os dados de campo de uma planilha \strong{.xlsx}. \cr
@@ -52,8 +53,13 @@ parcela (em metros) no campo \strong{lado1}. \cr
 \cr
 Não importa a nomenclatura dos campos no arquivo xlsx, mas sim a sua posição:
 as 22 primeiras colunas recebem os nomes acima. \cr
-Colunas além da 22ª são mantidas no final, com os nomes limpos por
-\code{\link[janitor]{make_clean_names}}. \cr
+\cr
+\strong{Variáveis adicionais:} qualquer outra variável pode ser incluída
+após a última coluna obrigatória (\strong{cod2}). Essas variáveis são
+mantidas no resultado, com o tipo detectado na leitura e os nomes limpos por
+\code{\link[janitor]{make_clean_names}} (sem acentos, espaços ou
+caracteres especiais). \cr
+\cr
 Os valores \code{"."}, \code{"NA"}, \code{" "} e \code{"-"} são lidos como \code{NA}. \cr
 O campo \strong{data_medicao} aceita data nativa do Excel ou texto nos formatos
 \code{dd/mm/aaaa} e \code{aaaa-mm-dd}. \cr
@@ -66,4 +72,7 @@ e a função emite um aviso com a quantidade. \cr
  dc <- read_dc("dados_campo.xlsx", sheet = "IFC")
 }
 
+}
+\seealso{
+\code{\link{read_cad}}
 }
