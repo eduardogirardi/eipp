@@ -11,19 +11,22 @@
 #' \strong{parcela} - identificação da parcela - character \cr
 #' \strong{data_medicao} - data da medição - data \cr
 #' \strong{forma} - forma da parcela - character \cr
-#' \strong{coordX} - coordenada geográfica - numérico \cr
-#' \strong{coordY} - coordenada geográfica - numérico \cr
-#' \strong{lado1} - comprimento do lado da parcela - numérico \cr
-#' \strong{lado2} - comprimento do lado da parcela - numérico \cr
-#' \strong{inc1} - inclinação da parcela - numérico \cr
-#' \strong{inc2} - inclinação da parcela - numérico \cr
+#' \strong{coordX} - coordenada X - UTM - numérico \cr
+#' \strong{coordY} - coordenada Y - UTM - numérico \cr
+#' \strong{lado1} - comprimento do lado da parcela - metros - numérico \cr
+#' \strong{lado2} - comprimento do lado da parcela - metros - numérico \cr
+#' \strong{inc1} - inclinação da parcela - graus - numérico \cr
+#' \strong{inc2} - inclinação da parcela - graus - numérico \cr
 #' \strong{linha} - número da linha - numérico \cr
 #' \strong{arvore} - número da árvore na linha - numérico \cr
 #' \strong{fuste} - número do fuste - numérico \cr
-#' \strong{cap} - circunferência a 1,3 m - numérico \cr
-#' \strong{alt} - altura total da árvore - numérico \cr
+#' \strong{cap} - circunferência a 1,3 m - cm - numérico \cr
+#' \strong{alt} - altura total da árvore - metros - numérico \cr
 #' \strong{cod1} - código qualitativo 1 - character \cr
 #' \strong{cod2} - código qualitativo 2 - character \cr
+#' \cr
+#' \strong{Observação:} para parcelas circulares, informe o \strong{raio} da
+#' parcela (em metros) no campo \strong{lado1}. \cr
 #' \cr
 #' Não importa a nomenclatura dos campos no arquivo xlsx, mas sim a sua posição:
 #' as 21 primeiras colunas recebem os nomes acima. \cr
