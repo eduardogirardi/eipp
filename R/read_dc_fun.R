@@ -1,8 +1,9 @@
 #' Leitura dos dados de campo
 #'
 #' Esta função lê os dados de campo de uma planilha \strong{.xlsx}. \cr
-#' São 21 campos obrigatórios, que devem estar ordenados conforme a sequência abaixo: \cr
+#' São 22 campos obrigatórios, que devem estar ordenados conforme a sequência abaixo: \cr
 #' \cr
+#' \strong{atividade} - descrição da atividade - character \cr
 #' \strong{regiao} - identificação da região - character \cr
 #' \strong{projeto} - identificação do projeto - character \cr
 #' \strong{talhao} - identificação do talhão - character \cr
@@ -11,17 +12,17 @@
 #' \strong{parcela} - identificação da parcela - character \cr
 #' \strong{data_medicao} - data da medição - data \cr
 #' \strong{forma} - forma da parcela - character \cr
-#' \strong{coordX} - coordenada X - UTM - numérico \cr
-#' \strong{coordY} - coordenada Y - UTM - numérico \cr
-#' \strong{lado1} - comprimento do lado da parcela - metros - numérico \cr
-#' \strong{lado2} - comprimento do lado da parcela - metros - numérico \cr
-#' \strong{inc1} - inclinação da parcela - graus - numérico \cr
-#' \strong{inc2} - inclinação da parcela - graus - numérico \cr
+#' \strong{coordX} - coordenada X - \strong{[utm]} - numérico \cr
+#' \strong{coordY} - coordenada Y - \strong{[utm]} - numérico \cr
+#' \strong{lado1} - comprimento do lado da parcela - \strong{[m]} - numérico \cr
+#' \strong{lado2} - comprimento do lado da parcela - \strong{[m]} - numérico \cr
+#' \strong{inc1} - inclinação da parcela - \strong{[°]} - numérico \cr
+#' \strong{inc2} - inclinação da parcela - \strong{[°]} - numérico \cr
 #' \strong{linha} - número da linha - numérico \cr
 #' \strong{arvore} - número da árvore na linha - numérico \cr
 #' \strong{fuste} - número do fuste - numérico \cr
-#' \strong{cap} - circunferência a 1,3 m - cm - numérico \cr
-#' \strong{alt} - altura total da árvore - metros - numérico \cr
+#' \strong{cap} - circunferência a 1,3 m - \strong{[cm]} - numérico \cr
+#' \strong{alt} - altura total da árvore - \strong{[m]} - numérico \cr
 #' \strong{cod1} - código qualitativo 1 - character \cr
 #' \strong{cod2} - código qualitativo 2 - character \cr
 #' \cr
@@ -29,8 +30,8 @@
 #' parcela (em metros) no campo \strong{lado1}. \cr
 #' \cr
 #' Não importa a nomenclatura dos campos no arquivo xlsx, mas sim a sua posição:
-#' as 21 primeiras colunas recebem os nomes acima. \cr
-#' Colunas além da 21ª são mantidas no final, com os nomes limpos por
+#' as 22 primeiras colunas recebem os nomes acima. \cr
+#' Colunas além da 22ª são mantidas no final, com os nomes limpos por
 #' \code{\link[janitor]{make_clean_names}}. \cr
 #' Os valores \code{"."}, \code{"NA"}, \code{" "} e \code{"-"} são lidos como \code{NA}. \cr
 #' O campo \strong{data_medicao} aceita data nativa do Excel ou texto nos formatos
@@ -64,7 +65,8 @@ read_dc <- function(file, sheet = 1, skip = 0, guess_max = 100000, ...){
                           ...)
 
   #defini o nome e o tipo das principais variaveis
-  dc_types <- c(regiao = "chr",
+  dc_types <- c(atividade = "chr",
+                regiao = "chr",
                 projeto = "chr",
                 talhao = "chr",
                 ciclo = "num",
