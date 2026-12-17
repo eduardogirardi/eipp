@@ -30,7 +30,7 @@ São 13 campos obrigatórios, que devem estar ordenados conforme a sequência ab
 \strong{talhao} - identificação do talhão - character \cr
 \strong{ciclo} - identificação do ciclo de plantio - numérico \cr
 \strong{rotacao} - identificação da rotação de plantio - numérico \cr
-\strong{data_plantio} - data de plantio - data \cr
+\strong{dt_plt} - data de plantio - data \cr
 \strong{genero} - gênero - character \cr
 \strong{especie} - espécie - character \cr
 \strong{material_genetico} - material genético - character \cr
@@ -50,7 +50,7 @@ detectado na leitura e os nomes limpos por
 caracteres especiais). \cr
 \cr
 Os valores \code{"."}, \code{"NA"}, \code{" "} e \code{"-"} são lidos como \code{NA}. \cr
-O campo \strong{data_plantio} aceita data nativa do Excel ou texto nos formatos
+O campo \strong{dt_plt} aceita data nativa do Excel ou texto nos formatos
 \code{dd/mm/aaaa} e \code{aaaa-mm-dd}. \cr
 Valores que não puderem ser convertidos para o tipo do campo viram \code{NA},
 e a função emite um aviso com a quantidade. \cr

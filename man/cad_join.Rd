@@ -42,7 +42,7 @@ usados como parâmetros das funções: \cr
 \strong{it} - identificador de talhão: \code{regiao}, \code{projeto},
 \code{talhao}, \code{ciclo}, \code{rotacao} \cr
 \strong{ip} - identificador de parcela: \code{it} + \code{parcela} \cr
-\strong{im} - identificador de medição: \code{ip} + \code{data_medicao}
+\strong{im} - identificador de medição: \code{ip} + \code{dt_med}
 (aaaammdd) \cr
 \cr
 Os valores padrão seguem os nomes gerados por \code{\link{read_dc}} e
