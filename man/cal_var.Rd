@@ -102,21 +102,7 @@ Antes dos cálculos, \strong{cod1} e \strong{cod2} são padronizados em letras
 maiúsculas e sem espaços (o resultado também sai padronizado). A tabela de
 códigos está em \code{\link{read_dc}}. \cr
 \cr
-\strong{Códigos excluídos de cada cálculo} (em cod1 ou cod2):
-\itemize{
-  \item \strong{hdom} e \strong{ddom}: A, C, D, F, G, I, M, P, Q, T, U, V, Y
-  \item \strong{dg} e \strong{ab}: C, F, M, Y (eliminam o volume)
-  \item \strong{covas}: Y - conta só o fuste 1
-  \item \strong{arvores}: C, F, M, Y - conta só o fuste 1
-  \item \strong{fustes}: C, F, M, Y - conta todos os fustes
-}
-\strong{Base de cada proporção} (\strong{c_*}):
-\itemize{
-  \item covas: F, M, Y
-  \item árvores: B
-  \item covas sem F, M e Y: C
-  \item fustes: A, D, G, H, I, N, P, Q, T, U, V
-}
+
 Árvores sem código em cod1 são contadas como \strong{N} (normal). O código
 \strong{B} deve ser informado em todos os fustes da árvore. Códigos sem
 descrição na tabela são ignorados nas proporções.

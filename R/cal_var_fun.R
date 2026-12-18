@@ -406,5 +406,9 @@ cal_var <- function(x,
   x <- x %>%
     dplyr::select(-id_temp, -covas_parc, -arvores_parc, -fustes_parc, -percC_parc)
 
+  # ordena os campos
+  x <- x %>%
+    dplyr::arrange(dplyr::across(tidyselect::all_of(c(im, "linha", "arvore", "fuste"))))
+
   return(x)
 }
