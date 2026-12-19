@@ -38,25 +38,46 @@ também corrige os problemas que têm correção automática.
   \item \strong{fuste_duplicado} - mais de uma linha com o mesmo \code{im} + linha + arvore + fuste.
   \item \strong{codigo_inexistente} - \code{cod1} ou \code{cod2} fora da tabela de códigos de \code{\link{read_dc}}, incluindo os reservados (E, J, K, L, O, R, S, W, X, Z).
   \item \strong{codigo_B_inconsistente} - árvore com mais de um fuste em que algum fuste não tem B; árvore com B e um só fuste; ou árvore sem o fuste 1. Todas as linhas da árvore são marcadas.
-  \item \strong{falta_cap} - CAP vazio ou zero em código que exige CAP. Só C (caída) e F (falha) dispensam o CAP; árvore sem código conta como N.
+  \item \strong{falta_cap} - CAP vazio ou zero em código que exige CAP. Só C (caída), F (falha) e M (morta ou seca) dispensam o CAP; árvore sem código conta como N.
   \item \strong{falta_altura} - altura vazia ou zero em árvore com código H ou Q.
+  \item \strong{codigo_vazio} - \code{cod1} e \code{cod2} vazios. O correto é N em \code{cod1}.
+  \item \strong{cod2_sem_cod1} - código em \code{cod2} com \code{cod1} vazio. O código deve estar em \code{cod1}.
+  \item \strong{N_com_outro_codigo} - N junto com outro código. Fuste N não recebe outro código: com N em \code{cod1}, \code{cod2} deve ficar vazio.
+  \item \strong{codigo_repetido} - o mesmo código em \code{cod1} e \code{cod2}.
 }
 Quando uma linha tem mais de um problema, eles aparecem separados por
 vírgula. Linhas sem problema ficam com \code{NA}. Os códigos são comparados
 em letras maiúsculas e sem espaços (\code{"n "} é lido como N).
 }
 
+\section{Preenchimento correto de cod1 e cod2}{
+
+\tabular{lll}{
+  \strong{cod1} \tab \strong{cod2} \tab \strong{situação} \cr
+  N  \tab NA \tab fuste normal \cr
+  B  \tab NA \tab um código \cr
+  B  \tab H  \tab dois códigos \cr
+  NA \tab NA \tab errado: deve ser N / NA \cr
+  NA \tab B  \tab errado: deve ser B / NA \cr
+  N  \tab B  \tab errado: deve ser B / NA \cr
+  B  \tab B  \tab errado: deve ser B / NA
+}
+}
+
 \section{Correções com edit = TRUE}{
 
 \itemize{
-  \item \strong{fuste duplicado} - fica só a primeira linha de cada fuste; as demais são removidas.
   \item \strong{código inexistente} - o código é apagado (vira \code{NA}).
+  \item \strong{posição dos códigos} - nesta ordem: código de \code{cod2} com \code{cod1} vazio vai para \code{cod1} (\code{codigo_movido}); código repetido em \code{cod2} é apagado (\code{codigo_repetido_removido}); N junto com outro código é apagado e o outro código fica em \code{cod1} (\code{N_removido}); \code{cod1} e \code{cod2} vazios recebem N em \code{cod1} (\code{N_adicionado}).
+  \item \strong{fuste duplicado} - fica só a primeira linha de cada fuste; as demais são removidas.
   \item \strong{B faltante} - em árvores com mais de um fuste, B é adicionado aos fustes sem B: em \code{cod1} se estiver vazio ou for N; senão em \code{cod2} se estiver vazio ou for N. Se os dois campos tiverem outros códigos, o fuste não é alterado.
 }
 As correções são feitas nessa ordem e as verificações são refeitas no
 final. Assim, \strong{inconsistencia} mostra só os problemas que
 continuam, e a nova coluna \strong{correcao} mostra o que foi alterado em
-cada linha (\code{codigo_removido}, \code{B_adicionado}). Os problemas
+cada linha (\code{codigo_removido}, \code{codigo_movido},
+\code{codigo_repetido_removido}, \code{N_removido}, \code{N_adicionado},
+\code{B_adicionado}). Os problemas
 \code{falta_cap}, \code{falta_altura}, B em árvore de um só fuste e árvore
 sem fuste 1 não têm correção automática.
 }

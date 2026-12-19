@@ -304,14 +304,16 @@ cal_var <- function(x,
     dplyr::rename(cod = cod1, n1 = n)
 
   # numero codigos 2
+  #so conta o cod2 quando ele e diferente do cod1 (cod1 vazio conta como N),
+  #para que o mesmo codigo em cod1 e cod2 seja contado uma vez so no fuste
   temp_cods <- x %>%
+    dplyr::filter(!is.na(cod2) & cod2 != tidyr::replace_na(cod1, "N")) %>%
     dplyr::group_by(dplyr::across(tidyselect::all_of(c(im, "cod2")))) %>%
     dplyr::tally() %>%
     dplyr::ungroup() %>%
-    dplyr::filter(!is.na(cod2)) %>%
     dplyr::rename(cod = cod2, n2 = n)
 
-  # numero de codigos em cod1 e cod2
+  # numero de codigos em cod1 e cod2 (cada codigo uma vez por fuste)
   cods <- dplyr::full_join(cods, temp_cods, by = c(im, "cod")) %>%
     dplyr::mutate(n1 = tidyr::replace_na(n1, 0),
                   n2 = tidyr::replace_na(n2, 0))
@@ -340,10 +342,6 @@ cal_var <- function(x,
                            by = im)
 
 
-
-  #cosistir:
-  # codigo B e codigo em todos os fustes
-  # nao pode haver o codigo M ou N em conjunto com C
 
   #calculo da proporcao de cada codigo
   #codigos conforme tabela de codigos qualitativos da read_dc

@@ -10,23 +10,42 @@
 #'   \item \strong{fuste_duplicado} - mais de uma linha com o mesmo \code{im} + linha + arvore + fuste.
 #'   \item \strong{codigo_inexistente} - \code{cod1} ou \code{cod2} fora da tabela de códigos de \code{\link{read_dc}}, incluindo os reservados (E, J, K, L, O, R, S, W, X, Z).
 #'   \item \strong{codigo_B_inconsistente} - árvore com mais de um fuste em que algum fuste não tem B; árvore com B e um só fuste; ou árvore sem o fuste 1. Todas as linhas da árvore são marcadas.
-#'   \item \strong{falta_cap} - CAP vazio ou zero em código que exige CAP. Só C (caída) e F (falha) dispensam o CAP; árvore sem código conta como N.
+#'   \item \strong{falta_cap} - CAP vazio ou zero em código que exige CAP. Só C (caída), F (falha) e M (morta ou seca) dispensam o CAP; árvore sem código conta como N.
 #'   \item \strong{falta_altura} - altura vazia ou zero em árvore com código H ou Q.
+#'   \item \strong{codigo_vazio} - \code{cod1} e \code{cod2} vazios. O correto é N em \code{cod1}.
+#'   \item \strong{cod2_sem_cod1} - código em \code{cod2} com \code{cod1} vazio. O código deve estar em \code{cod1}.
+#'   \item \strong{N_com_outro_codigo} - N junto com outro código. Fuste N não recebe outro código: com N em \code{cod1}, \code{cod2} deve ficar vazio.
+#'   \item \strong{codigo_repetido} - o mesmo código em \code{cod1} e \code{cod2}.
 #' }
 #' Quando uma linha tem mais de um problema, eles aparecem separados por
 #' vírgula. Linhas sem problema ficam com \code{NA}. Os códigos são comparados
 #' em letras maiúsculas e sem espaços (\code{"n "} é lido como N).
 #'
+#' @section Preenchimento correto de cod1 e cod2:
+#' \tabular{lll}{
+#'   \strong{cod1} \tab \strong{cod2} \tab \strong{situação} \cr
+#'   N  \tab NA \tab fuste normal \cr
+#'   B  \tab NA \tab um código \cr
+#'   B  \tab H  \tab dois códigos \cr
+#'   NA \tab NA \tab errado: deve ser N / NA \cr
+#'   NA \tab B  \tab errado: deve ser B / NA \cr
+#'   N  \tab B  \tab errado: deve ser B / NA \cr
+#'   B  \tab B  \tab errado: deve ser B / NA
+#' }
+#'
 #' @section Correções com edit = TRUE:
 #' \itemize{
-#'   \item \strong{fuste duplicado} - fica só a primeira linha de cada fuste; as demais são removidas.
 #'   \item \strong{código inexistente} - o código é apagado (vira \code{NA}).
+#'   \item \strong{posição dos códigos} - nesta ordem: código de \code{cod2} com \code{cod1} vazio vai para \code{cod1} (\code{codigo_movido}); código repetido em \code{cod2} é apagado (\code{codigo_repetido_removido}); N junto com outro código é apagado e o outro código fica em \code{cod1} (\code{N_removido}); \code{cod1} e \code{cod2} vazios recebem N em \code{cod1} (\code{N_adicionado}).
+#'   \item \strong{fuste duplicado} - fica só a primeira linha de cada fuste; as demais são removidas.
 #'   \item \strong{B faltante} - em árvores com mais de um fuste, B é adicionado aos fustes sem B: em \code{cod1} se estiver vazio ou for N; senão em \code{cod2} se estiver vazio ou for N. Se os dois campos tiverem outros códigos, o fuste não é alterado.
 #' }
 #' As correções são feitas nessa ordem e as verificações são refeitas no
 #' final. Assim, \strong{inconsistencia} mostra só os problemas que
 #' continuam, e a nova coluna \strong{correcao} mostra o que foi alterado em
-#' cada linha (\code{codigo_removido}, \code{B_adicionado}). Os problemas
+#' cada linha (\code{codigo_removido}, \code{codigo_movido},
+#' \code{codigo_repetido_removido}, \code{N_removido}, \code{N_adicionado},
+#' \code{B_adicionado}). Os problemas
 #' \code{falta_cap}, \code{falta_altura}, B em árvore de um só fuste e árvore
 #' sem fuste 1 não têm correção automática.
 #'
@@ -107,7 +126,26 @@ consist_db <- function(bd,
     corr[rem1 | rem2] <- "codigo_removido"
 
 
-    # 2b. fustes duplicados ----
+    # 2b. posicao dos codigos em cod1 e cod2 ----
+
+    # codigos padronizados e reorganizados (ver arruma_cod_cdb no final)
+    a <- arruma_cod_cdb(pad_cod_cdb(bd$cod1), pad_cod_cdb(bd$cod2))
+
+    # linhas alteradas por alguma regra
+    mud <- a$movido | a$repetido | a$n_outro | a$vazio
+
+    # grava os codigos reorganizados so nas linhas alteradas
+    bd$cod1[mud] <- a$c1[mud]
+    bd$cod2[mud] <- a$c2[mud]
+
+    # anota cada regra aplicada
+    corr <- anota_cdb(corr, a$movido, "codigo_movido")
+    corr <- anota_cdb(corr, a$repetido, "codigo_repetido_removido")
+    corr <- anota_cdb(corr, a$n_outro, "N_removido")
+    corr <- anota_cdb(corr, a$vazio, "N_adicionado")
+
+
+    # 2c. fustes duplicados ----
 
     # leva as anotacoes para dentro da base, para que acompanhem as linhas
     # quando as duplicadas forem removidas
@@ -122,7 +160,7 @@ consist_db <- function(bd,
     n_dup <- n0 - nrow(bd)
 
 
-    # 2c. B faltante em arvores com mais de um fuste ----
+    # 2d. B faltante em arvores com mais de um fuste ----
 
     bd <- bd %>%
       # colunas temporarias: codigos padronizados e se o fuste ja tem B
@@ -135,7 +173,7 @@ consist_db <- function(bd,
       dplyr::mutate(.add_b = dplyr::n_distinct(fuste) > 1 & !.b) %>%
       dplyr::ungroup() %>%
       dplyr::mutate(
-        # B vai para cod1 se ele estiver vazio ou for N
+        # B vai para cod1 se ele estiver vazio ou for N (N nao fica junto com outro codigo)
         .em1 = .add_b & (is.na(.c1) | .c1 %in% "N"),
         # senao, vai para cod2 se ele estiver vazio ou for N
         # (se os dois tiverem outros codigos, o fuste nao e alterado)
@@ -160,14 +198,34 @@ consist_db <- function(bd,
   # 3. verificacoes (sempre; depois das correcoes, se edit = TRUE) -----------
 
   # nomes dos problemas, na ordem em que aparecem na coluna inconsistencia
-  tipos <- c("fuste_duplicado", "codigo_inexistente", "codigo_B_inconsistente",
-             "falta_cap", "falta_altura")
+  tipos <- c("fuste_duplicado", "codigo_inexistente", "codigo_vazio",
+             "cod2_sem_cod1", "N_com_outro_codigo", "codigo_repetido",
+             "codigo_B_inconsistente", "falta_cap", "falta_altura")
 
   # copia de trabalho: as verificacoes sao feitas em x, sem alterar bd
   x <- bd %>%
     # codigos padronizados (maiusculas, sem espacos)
     dplyr::mutate(.c1 = pad_cod_cdb(cod1),
                   .c2 = pad_cod_cdb(cod2)) %>%
+
+    # posicao dos codigos (avaliada nos codigos como estao na base)
+    dplyr::mutate(
+      # cod1 e cod2 vazios (o correto e N em cod1)
+      codigo_vazio = is.na(.c1) & is.na(.c2),
+      # codigo em cod2 com cod1 vazio
+      cod2_sem_cod1 = is.na(.c1) & !is.na(.c2),
+      # N junto com outro codigo (em qualquer um dos campos)
+      N_com_outro_codigo = (.c1 %in% "N" & !is.na(.c2) & !(.c2 %in% "N")) |
+                           (.c2 %in% "N" & !is.na(.c1) & !(.c1 %in% "N")),
+      # mesmo codigo em cod1 e cod2
+      codigo_repetido = !is.na(.c1) & !is.na(.c2) & .c1 == .c2) %>%
+
+    # para as demais verificacoes os codigos sao comparados ja reorganizados
+    # (cod1 e cod2 vazios contam como N / NA)
+    # (.c1n guarda o novo cod1 para que o novo cod2 use o cod1 original)
+    dplyr::mutate(.c1n = arruma_cod_cdb(.c1, .c2)$c1,
+                  .c2 = arruma_cod_cdb(.c1, .c2)$c2,
+                  .c1 = .c1n) %>%
 
     # fuste duplicado: mais de uma linha com a mesma arvore + fuste
     dplyr::group_by(dplyr::across(tidyselect::all_of(c(ia, "fuste")))) %>%
@@ -178,9 +236,9 @@ consist_db <- function(bd,
       # codigo inexistente: cod1 ou cod2 preenchido e fora da lista de validos
       codigo_inexistente = (!is.na(.c1) & !(.c1 %in% cod_validos_cdb)) |
                            (!is.na(.c2) & !(.c2 %in% cod_validos_cdb)),
-      # falta CAP: CAP vazio ou <= 0 em arvore que nao e C nem F
+      # falta CAP: CAP vazio ou <= 0 em arvore que nao e C, F nem M
       falta_cap = (is.na(cap) | cap <= 0) &
-                  !(.c1 %in% c("C", "F")) & !(.c2 %in% c("C", "F")),
+                  !(.c1 %in% c("C", "F", "M")) & !(.c2 %in% c("C", "F", "M")),
       # falta altura: codigo H ou Q com altura vazia ou <= 0
       falta_altura = (.c1 %in% c("H", "Q") | .c2 %in% c("H", "Q")) &
                      (is.na(alt) | alt <= 0),
@@ -218,8 +276,10 @@ consist_db <- function(bd,
     bd$correcao <- corr
     n_rem <- sum(grepl("codigo_removido", corr))
     n_b <- sum(grepl("B_adicionado", corr))
+    n_pos <- sum(grepl("codigo_movido|codigo_repetido_removido|N_removido|N_adicionado", corr))
     message("Correcoes: ", n_dup, " linha(s) de fuste duplicado removida(s), ",
             n_rem, " linha(s) com codigo removido, ",
+            n_pos, " linha(s) com codigos reorganizados, ",
             n_b, " fuste(s) com B adicionado.")
   }
 
@@ -252,4 +312,34 @@ pad_cod_cdb <- function(cod) {
   # texto vazio vira NA
   cod[cod == ""] <- NA_character_
   cod
+}
+
+# reorganiza cod1 e cod2 conforme as regras de preenchimento
+# (recebe os codigos ja padronizados; devolve os codigos novos e, para cada
+# regra, um vetor TRUE/FALSE com as linhas em que ela foi aplicada)
+arruma_cod_cdb <- function(c1, c2) {
+  # 1. codigo so em cod2: passa para cod1
+  movido <- is.na(c1) & !is.na(c2)
+  c1[movido] <- c2[movido]
+  c2[movido] <- NA_character_
+  # 2. mesmo codigo nos dois campos: apaga o cod2
+  repetido <- !is.na(c1) & !is.na(c2) & c1 == c2
+  c2[repetido] <- NA_character_
+  # 3. N junto com outro codigo: apaga o N e o outro codigo fica em cod1
+  n1 <- c1 %in% "N" & !is.na(c2)
+  c1[n1] <- c2[n1]
+  c2[n1] <- NA_character_
+  n2 <- c2 %in% "N" & !is.na(c1)
+  c2[n2] <- NA_character_
+  # 4. sem codigo: N em cod1
+  vazio <- is.na(c1) & is.na(c2)
+  c1[vazio] <- "N"
+  list(c1 = c1, c2 = c2, movido = movido, repetido = repetido,
+       n_outro = n1 | n2, vazio = vazio)
+}
+
+# acrescenta uma anotacao ao texto de correcao das linhas marcadas
+anota_cdb <- function(corr, marca, texto) {
+  corr[marca] <- ifelse(is.na(corr[marca]), texto, paste(corr[marca], texto, sep = ", "))
+  corr
 }

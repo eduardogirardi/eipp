@@ -63,7 +63,7 @@
 #'   G \tab geada                     \tab x \tab   \tab   \tab   \cr
 #'   H \tab dominante                 \tab x \tab x \tab x \tab   \cr
 #'   I \tab inclinada                 \tab x \tab   \tab   \tab   \cr
-#'   M \tab morta ou seca             \tab x \tab   \tab   \tab x \cr
+#'   M \tab morta ou seca             \tab   \tab   \tab   \tab x \cr
 #'   N \tab normal                    \tab x \tab   \tab x \tab   \cr
 #'   P \tab praga/doença              \tab x \tab   \tab   \tab   \cr
 #'   Q \tab quebrada                  \tab x \tab x \tab   \tab   \cr
