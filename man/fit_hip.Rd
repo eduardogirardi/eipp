@@ -106,15 +106,16 @@ Unidades: \strong{h}, \strong{hdom} [m]; \strong{dap}, \strong{dg} [cm].
 
 \tabular{lll}{
   \strong{nível} \tab \strong{curtis} \tab \strong{scolforo} \cr
-  medicao \tab \code{im} + \strong{classe_idade} \tab - \cr
+  medicao \tab \code{im} \tab - \cr
   talhao  \tab \code{it} + \strong{classe_idade} \tab - \cr
   estrato \tab \code{ie} + \strong{classe_idade} \tab \code{ie}
 }
-No Curtis todas as estratificações levam a \strong{classe_idade}: o modelo
-não tem uma variável que represente a idade, então cada ajuste fica dentro
-de uma classe de idade. No Scolforo esse papel é do \strong{hdom}, e o
-estrato é só o \code{ie}. Quando o \code{ie} já tem a classe_idade, ela
-não é repetida.
+O Curtis não tem uma variável que represente a idade, então cada ajuste
+precisa ficar dentro de uma classe de idade. Por isso os níveis talhao e
+estrato levam a \strong{classe_idade}. No nível medicao ela não é
+necessária: cada medição tem uma só data (\strong{dt_med}) e, portanto, uma
+só idade. No Scolforo esse papel é do \strong{hdom}, e o estrato é só o
+\code{ie}. Quando o \code{ie} já tem a classe_idade, ela não é repetida.
 }
 
 \section{Árvores usadas no ajuste}{

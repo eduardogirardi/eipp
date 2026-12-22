@@ -51,7 +51,7 @@ base <- base %>%
 
 **Ordem de aplicação**: `r if (model == "scolforo") "Scolforo (estrato) → " else ""`Curtis (medição) → Curtis (talhão) → Curtis (estrato)
 
-No Curtis todas as estratificações incluem a classe de idade.
+No Curtis, os níveis talhão e estrato incluem a classe de idade. A medição já tem uma só idade.
 
 ## Modelos
 

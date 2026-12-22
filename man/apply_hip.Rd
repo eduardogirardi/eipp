@@ -88,8 +88,8 @@ medidas nos estratos sem Scolforo.
         ajuste, lida da coluna \strong{chaves} da \code{hip_coefs}.
   \item \strong{Curtis}: como o ajuste é feito na base nova, é definida pelos
         parâmetros \code{ie}, \code{im} e \code{it}, como na
-        \code{\link{fit_hip}} (a \strong{classe_idade} entra em todos os
-        níveis).
+        \code{\link{fit_hip}} (a \strong{classe_idade} entra nos níveis
+        talhao e estrato).
 }
 A base nova precisa ter todas essas variáveis. As do Scolforo devem ter os
 mesmos valores usados no ajuste (ex.: o mesmo nome de material genético).

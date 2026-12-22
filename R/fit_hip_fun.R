@@ -34,15 +34,16 @@
 #' @section Estratificações:
 #' \tabular{lll}{
 #'   \strong{nível} \tab \strong{curtis} \tab \strong{scolforo} \cr
-#'   medicao \tab \code{im} + \strong{classe_idade} \tab - \cr
+#'   medicao \tab \code{im} \tab - \cr
 #'   talhao  \tab \code{it} + \strong{classe_idade} \tab - \cr
 #'   estrato \tab \code{ie} + \strong{classe_idade} \tab \code{ie}
 #' }
-#' No Curtis todas as estratificações levam a \strong{classe_idade}: o modelo
-#' não tem uma variável que represente a idade, então cada ajuste fica dentro
-#' de uma classe de idade. No Scolforo esse papel é do \strong{hdom}, e o
-#' estrato é só o \code{ie}. Quando o \code{ie} já tem a classe_idade, ela
-#' não é repetida.
+#' O Curtis não tem uma variável que represente a idade, então cada ajuste
+#' precisa ficar dentro de uma classe de idade. Por isso os níveis talhao e
+#' estrato levam a \strong{classe_idade}. No nível medicao ela não é
+#' necessária: cada medição tem uma só data (\strong{dt_med}) e, portanto, uma
+#' só idade. No Scolforo esse papel é do \strong{hdom}, e o estrato é só o
+#' \code{ie}. Quando o \code{ie} já tem a classe_idade, ela não é repetida.
 #'
 #' @section Árvores usadas no ajuste:
 #' Fustes com \strong{h} > 0, \strong{dap} > 0 e com \strong{cod1} e
@@ -231,11 +232,12 @@ fit_hip <- function(bd,
                     (is.na(.c2) | .c2 %in% cod_aj))
 
   #variaveis (chaves) de cada estratificacao
-  #no curtis todas as estratificacoes levam a classe_idade (o curtis nao tem
-  #variavel de idade, entao cada ajuste fica dentro de uma classe de idade);
+  #o curtis nao tem variavel de idade, entao cada ajuste deve ficar dentro de
+  #uma classe de idade: talhao e estrato levam a classe_idade; na medicao ela
+  #seria redundante (o im tem a dt_med, ou seja, uma so idade);
   #no scolforo o hdom representa a idade
   #(as chaves ficam gravadas na hip_coefs: a apply_hip usa as mesmas)
-  chaves_est <- list(curtis_medicao = unique(c(im, "classe_idade")),
+  chaves_est <- list(curtis_medicao = im,
                      curtis_talhao = unique(c(it, "classe_idade")),
                      curtis_estrato = unique(c(ie, "classe_idade")),
                      scolforo_estrato = ie)
@@ -267,7 +269,7 @@ fit_hip <- function(bd,
   #cada item e uma lista de lm, um por estrato (nome = texto do estrato)
   hip_models <- list()
 
-  #curtis por medicao (im + classe_idade)
+  #curtis por medicao (im)
   hip_models$curtis_medicao <- base %>%
     split(.$.est_medicao) %>%
     purrr::discard(~ nrow(.x) < n_min) %>%
