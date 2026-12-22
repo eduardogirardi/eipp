@@ -103,9 +103,16 @@ DT::datatable(ta, rownames = FALSE, filter = 'top', width = "100%",
 
 ## Gráficos por estrato
 
-À esquerda, altura x dap: em cinza as alturas medidas usadas no ajuste e em cor as alturas estimadas de todos os fustes, pelo modelo e nível usados. À direita, o resíduo percentual das árvores do ajuste: (h medida - h estimada) / h medida x 100.
+À esquerda, altura x dap: em cinza as alturas medidas usadas no ajuste e em cor as alturas estimadas de todos os fustes, pelo modelo e nível usados. Cada modelo e nível tem sempre a mesma cor, em todos os estratos. À direita, o resíduo percentual das árvores do ajuste: (h medida - h estimada) / h medida x 100.
 
 ```{r graficos, results = 'asis', fig.height = 4.5, fig.width = 12}
+#cor fixa de cada modelo/nivel: a mesma em todos os estratos e nos dois graficos
+#(a cor vem do nome, e nao da ordem em que o modelo aparece no estrato)
+cores_ajuste <- c("scolforo - estrato" = "#2a78d6",
+                  "curtis - medicao"   = "#c2410c",
+                  "curtis - talhao"    = "#eda100",
+                  "curtis - estrato"   = "#4a3aa7")
+
 #grafico de um estrato
 plot_estrato <- function(x) {
 
@@ -128,6 +135,7 @@ plot_estrato <- function(x) {
                         colour = "grey60", alpha = 0.6) +
     ggplot2::geom_point(data = xe, ggplot2::aes(x = dap, y = hest, colour = ajuste),
                         size = 0.8, alpha = 0.7) +
+    ggplot2::scale_colour_manual(values = cores_ajuste) +
     ggplot2::labs(x = "dap [cm]", y = "h [m]", colour = NULL) +
     ggplot2::lims(x = c(0, NA), y = c(0, NA)) +
     ggplot2::theme_minimal() +
@@ -136,6 +144,7 @@ plot_estrato <- function(x) {
   p2 <- ggplot2::ggplot(xb, ggplot2::aes(x = dap, y = res, colour = ajuste)) +
     ggplot2::geom_hline(yintercept = 0, linetype = "dashed") +
     ggplot2::geom_point(alpha = 0.6) +
+    ggplot2::scale_colour_manual(values = cores_ajuste) +
     ggplot2::labs(x = "dap [cm]", y = "resíduo [%]", colour = NULL) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "bottom")

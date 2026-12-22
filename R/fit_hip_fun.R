@@ -95,7 +95,7 @@
 #' @param model modelo de prioridade na aplicação: \code{"curtis"} (padrão) ou
 #'   \code{"scolforo"}. Ver Ordem de aplicação.
 #' @param ie vetor com as variáveis do estrato. Padrão:
-#'   \code{c("especie", "material_genetico", "regime_manejo", "classe_idade")}.
+#'   \code{c("especie", "material_genetico")}.
 #' @param im vetor com as variáveis do identificador de medição. Padrão:
 #'   \code{c("regiao", "projeto", "talhao", "ciclo", "rotacao", "parcela", "dt_med")}.
 #' @param it vetor com as variáveis do identificador de talhão. Padrão:
@@ -125,8 +125,11 @@
 #'         cada item é uma lista de \code{lm}, um por estrato, com o nome do
 #'         estrato (valores das chaves separados por "_");
 #'   \item \code{attr(resultado, "hip_coefs")} - tabela com uma linha por
-#'         modelo válido: modelo, nivel, estrato, coeficientes (b0 a b3) e
-#'         estatísticas (n_arv, r2, syx, syx_pct).
+#'         modelo válido: modelo, nivel, estrato, chaves (variáveis que formam
+#'         o estrato, separadas por vírgula), coeficientes (b0 a b3) e
+#'         estatísticas (n_arv, r2, syx, syx_pct). É a entrada da
+#'         \code{\link{apply_hip}}, que aplica os coeficientes do Scolforo em
+#'         uma base nova com a mesma estratificação (chaves gravadas).
 #' }
 #'
 #' @examples
@@ -160,8 +163,8 @@
 #     1.1 - ajusta todos os modelos possiveis
 #     1.2 - remove os modelos com coeficientes distorcidos
 # 2 - tabela de coeficientes e estatisticas (hip_coefs)
-# 3 - aplicacao do ajuste valido e calculo das alturas
-# 4 - resumo no console e relatorio
+# 3 - aplicacao do ajuste valido e calculo das alturas (aplica_coef_hip)
+# 4 - relatorio
 
 fit_hip <- function(bd,
                     model = "curtis",
@@ -227,22 +230,27 @@ fit_hip <- function(bd,
                     (is.na(.c1) | .c1 %in% cod_aj) &
                     (is.na(.c2) | .c2 %in% cod_aj))
 
-  #campos de estrato (texto com os valores das chaves, ex.: "R_P_T1_1_1")
-  #um para cada estratificacao; sao usados no split e na aplicacao
+  #variaveis (chaves) de cada estratificacao
   #no curtis todas as estratificacoes levam a classe_idade (o curtis nao tem
-  #variavel de idade, entao cada ajuste fica dentro de uma classe de idade)
+  #variavel de idade, entao cada ajuste fica dentro de uma classe de idade);
+  #no scolforo o hdom representa a idade
+  #(as chaves ficam gravadas na hip_coefs: a apply_hip usa as mesmas)
+  chaves_est <- list(curtis_medicao = unique(c(im, "classe_idade")),
+                     curtis_talhao = unique(c(it, "classe_idade")),
+                     curtis_estrato = unique(c(ie, "classe_idade")),
+                     scolforo_estrato = ie)
+
+  #campos de estrato (texto com os valores das chaves, ex.: "R_P_T1_1_1_4")
+  #um para cada estratificacao; sao usados no split
   bd <- bd %>%
-    #curtis por medicao: im + classe_idade
-    tidyr::unite(".est_medicao", tidyselect::all_of(unique(c(im, "classe_idade"))),
+    tidyr::unite(".est_medicao", tidyselect::all_of(chaves_est$curtis_medicao),
                  sep = "_", remove = FALSE) %>%
-    #curtis por talhao: it + classe_idade
-    tidyr::unite(".est_talhao", tidyselect::all_of(unique(c(it, "classe_idade"))),
+    tidyr::unite(".est_talhao", tidyselect::all_of(chaves_est$curtis_talhao),
                  sep = "_", remove = FALSE) %>%
-    #curtis por estrato: ie + classe_idade
-    tidyr::unite(".est_estrato_idade", tidyselect::all_of(unique(c(ie, "classe_idade"))),
+    tidyr::unite(".est_estrato_idade", tidyselect::all_of(chaves_est$curtis_estrato),
                  sep = "_", remove = FALSE) %>%
-    #scolforo por estrato: ie (o hdom representa a idade)
-    tidyr::unite(".est_estrato", tidyselect::all_of(ie), sep = "_", remove = FALSE)
+    tidyr::unite(".est_estrato", tidyselect::all_of(chaves_est$scolforo_estrato),
+                 sep = "_", remove = FALSE)
 
   #base de ajuste: so os fustes marcados, com as variaveis dos modelos
   base <- bd %>%
@@ -334,6 +342,8 @@ fit_hip <- function(bd,
       dplyr::tibble(modelo = sub("_.*", "", item),
                     nivel = sub(".*_", "", item),
                     estrato = estrato,
+                    #variaveis que formam o estrato, separadas por virgula
+                    chaves = paste(chaves_est[[item]], collapse = ","),
                     n_arv = length(hobs),
                     b0 = b[1], b1 = b[2], b2 = b[3], b3 = b[4],
                     r2 = summary(m)$r.squared,
@@ -345,14 +355,27 @@ fit_hip <- function(bd,
   #garante as colunas mesmo sem nenhum modelo valido
   hip_coefs <- dplyr::bind_rows(
     dplyr::tibble(modelo = character(), nivel = character(), estrato = character(),
-                  n_arv = integer(), b0 = double(), b1 = double(), b2 = double(),
+                  chaves = character(), n_arv = integer(), b0 = double(), b1 = double(), b2 = double(),
                   b3 = double(), r2 = double(), syx = double(), syx_pct = double()),
     hip_coefs)
 
 
   # 3. aplicacao do ajuste valido --------------------------------------------
 
-  #ordem de prioridade (modelo e nivel)
+  #modelos ajustados, removidos e validos
+  if (nrow(hip_removidos) == 0) {
+    message("Nenhum modelo ajustado (poucas arvores ou pouca variacao).")
+  } else message("Modelos (ajustados / removidos / validos): ",
+          paste0(hip_removidos$modelo, "/", hip_removidos$nivel, " = ",
+                 hip_removidos$ajustados, " / ", hip_removidos$removidos, " / ",
+                 hip_removidos$validos, collapse = "; "))
+
+  #remove as colunas temporarias do ajuste (a aplica_coef_hip monta as suas);
+  #.aj fica para separar as arvores do ajuste no relatorio
+  bd <- bd %>%
+    dplyr::select(-.c1, -.c2, -.est_medicao, -.est_talhao, -.est_estrato_idade, -.est_estrato)
+
+  #ordem de prioridade (cada c() e um passo: modelo e nivel)
   if (model == "scolforo") ordem <- list(c("scolforo", "estrato"),
                                          c("curtis", "medicao"),
                                          c("curtis", "talhao"),
@@ -362,103 +385,9 @@ fit_hip <- function(bd,
                                        c("curtis", "talhao"),
                                        c("curtis", "estrato"))
 
-  #colunas que recebem o ajuste escolhido
-  bd <- bd %>%
-    dplyr::mutate(hip_model = NA_character_,
-                  hip_nivel = NA_character_,
-                  b0_hip = NA_real_,
-                  b1_hip = NA_real_,
-                  b2_hip = NA_real_,
-                  b3_hip = NA_real_)
-
-  #campo de estrato de cada modelo/nivel
-  campos <- c(curtis_medicao = ".est_medicao",
-              curtis_talhao = ".est_talhao",
-              curtis_estrato = ".est_estrato_idade",
-              scolforo_estrato = ".est_estrato")
-
-  for (o in ordem) {
-
-    #modelo, nivel e campo de estrato deste passo
-    mod <- o[1]
-    niv <- o[2]
-    est_col <- campos[[paste(mod, niv, sep = "_")]]
-
-    #coeficientes deste modelo e nivel
-    cf <- hip_coefs %>%
-      dplyr::filter(modelo == mod & nivel == niv) %>%
-      dplyr::select(estrato, .b0 = b0, .b1 = b1, .b2 = b2, .b3 = b3)
-
-    #junta os coeficientes pelo texto do estrato
-    bd <- bd %>%
-      dplyr::left_join(cf, by = stats::setNames("estrato", est_col))
-
-    #.usa = fuste ainda sem ajuste, com dap e com ajuste neste passo
-    #(scolforo tambem precisa de hdom e dg da parcela)
-    bd <- bd %>%
-      dplyr::mutate(.usa = is.na(hip_model) & !is.na(.b0) & !is.na(dap) & dap > 0)
-
-    if (mod == "scolforo") {
-      bd <- bd %>%
-        dplyr::mutate(.usa = .usa & !is.na(hdom) & hdom > 0 & !is.na(dg) & dg > 0)
-    }
-
-    #grava o ajuste nos fustes marcados e remove as colunas temporarias
-    bd <- bd %>%
-      dplyr::mutate(hip_model = dplyr::if_else(.usa, mod, hip_model),
-                    hip_nivel = dplyr::if_else(.usa, niv, hip_nivel),
-                    b0_hip = dplyr::if_else(.usa, .b0, b0_hip),
-                    b1_hip = dplyr::if_else(.usa, .b1, b1_hip),
-                    b2_hip = dplyr::if_else(.usa, .b2, b2_hip),
-                    b3_hip = dplyr::if_else(.usa, .b3, b3_hip)) %>%
-      dplyr::select(-.b0, -.b1, -.b2, -.b3, -.usa)
-  }
-
-  #alturas
-  bd <- bd %>%
-    #hest pelo modelo escolhido; dap = 0 -> 0; sem ajuste -> NA
-    dplyr::mutate(hest = dplyr::case_when(
-                    is.na(dap) | dap <= 0 ~ 0,
-                    hip_model == "curtis" ~ exp(b0_hip + b1_hip/dap),
-                    hip_model == "scolforo" ~ exp(b0_hip + b1_hip*log(hdom) +
-                                                    b2_hip*log(dg/dap) + b3_hip/dap),
-                    TRUE ~ NA_real_),
-                  hest = round(hest, 4),
-                  #estimativas abaixo de 1,6 m sao zeradas
-                  hest = dplyr::if_else(!is.na(hest) & hest < 1.6, 0, hest)) %>%
-    #hobs = altura medida (0 de entrada vira NA)
-    dplyr::mutate(hobs = dplyr::if_else(!is.na(h) & h > 0, h, NA_real_),
-                  #.q = fuste quebrado (codigo Q)
-                  .q = .c1 %in% "Q" | .c2 %in% "Q",
-                  #altura da quebra (so fustes Q):
-                  #medida -> altura medida, limitada a altura total estimada
-                  #sem altura medida (hobs NA ou 0) e com dap -> 66% da altura total estimada
-                  hqbr = dplyr::case_when(
-                    .q & !is.na(hobs) ~ pmin(hobs, hest, na.rm = TRUE),
-                    .q & is.na(hobs) & dap > 0 ~ round(0.66 * hest, 4),
-                    TRUE ~ NA_real_),
-                  #altura final:
-                  #fuste nao quebrado com altura medida -> altura medida
-                  #sem altura medida ou quebrado (Q) -> altura total estimada
-                  h = dplyr::case_when(
-                    !is.na(hobs) & !.q ~ hobs,
-                    TRUE ~ hest)) %>%
-    #organiza as colunas: alturas juntas, ajuste no final
-    dplyr::relocate(hobs, hest, .before = h) %>%
-    dplyr::relocate(hqbr, .after = h) %>%
-    dplyr::relocate(hip_model, hip_nivel, b0_hip, b1_hip, b2_hip, b3_hip,
-                    .after = tidyselect::last_col())
-
-
-  # 4. resumo e relatorio ----------------------------------------------------
-
-  #modelos ajustados, removidos e validos
-  if (nrow(hip_removidos) == 0) {
-    message("Nenhum modelo ajustado (poucas arvores ou pouca variacao).")
-  } else message("Modelos (ajustados / removidos / validos): ",
-          paste0(hip_removidos$modelo, "/", hip_removidos$nivel, " = ",
-                 hip_removidos$ajustados, " / ", hip_removidos$removidos, " / ",
-                 hip_removidos$validos, collapse = "; "))
+  #aplica os coeficientes validos nessa ordem e calcula as alturas
+  #(funcao interna, em aplica_coef_hip_fun.R)
+  bd <- aplica_coef_hip(bd, hip_coefs = hip_coefs, ordem = ordem)
 
   #fustes estimados por modelo e nivel
   rs <- bd %>%
@@ -475,13 +404,16 @@ fit_hip <- function(bd,
     warning(n_sem, " fuste(s) com dap > 0 sem ajuste valido: hest = NA.", call. = FALSE)
   }
 
+
+  # 4. relatorio -------------------------------------------------------------
+
   #base de ajuste com as estimativas (usada nos graficos do relatorio)
   base <- bd %>%
     dplyr::filter(.aj)
 
-  #remove as colunas temporarias
+  #remove a coluna temporaria
   bd <- bd %>%
-    dplyr::select(-.c1, -.c2, -.aj, -.q, -.est_medicao, -.est_talhao, -.est_estrato_idade, -.est_estrato)
+    dplyr::select(-.aj)
 
   #relatorio html (opcional): usa hip_coefs, hip_removidos, base e bd
   if (report) {

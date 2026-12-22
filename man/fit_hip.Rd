@@ -23,7 +23,7 @@ fit_hip(
 \code{"scolforo"}. Ver Ordem de aplicação.}
 
 \item{ie}{vetor com as variáveis do estrato. Padrão:
-\code{c("especie", "material_genetico", "regime_manejo", "classe_idade")}.}
+\code{c("especie", "material_genetico")}.}
 
 \item{im}{vetor com as variáveis do identificador de medição. Padrão:
 \code{c("regiao", "projeto", "talhao", "ciclo", "rotacao", "parcela", "dt_med")}.}
@@ -59,8 +59,11 @@ Os ajustes ficam em dois atributos da base:
         cada item é uma lista de \code{lm}, um por estrato, com o nome do
         estrato (valores das chaves separados por "_");
   \item \code{attr(resultado, "hip_coefs")} - tabela com uma linha por
-        modelo válido: modelo, nivel, estrato, coeficientes (b0 a b3) e
-        estatísticas (n_arv, r2, syx, syx_pct).
+        modelo válido: modelo, nivel, estrato, chaves (variáveis que formam
+        o estrato, separadas por vírgula), coeficientes (b0 a b3) e
+        estatísticas (n_arv, r2, syx, syx_pct). É a entrada da
+        \code{\link{apply_hip}}, que aplica os coeficientes do Scolforo em
+        uma base nova com a mesma estratificação (chaves gravadas).
 }
 }
 \description{
