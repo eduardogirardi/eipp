@@ -176,7 +176,9 @@ fit_hip <- function(bd,
                     report = FALSE,
                     path_outputs = NULL){
 
+  # --------------------------------------------------------------------------
   # 0. verificacao e arvores do ajuste ---------------------------------------
+  # --------------------------------------------------------------------------
 
   #o modelo deve ser "curtis" ou "scolforo"
   model <- match.arg(model, c("curtis", "scolforo"))
@@ -210,16 +212,6 @@ fit_hip <- function(bd,
   #codigos que entram no ajuste hipsometrico (tabela da read_dc)
   cod_aj <- c("B", "D", "H", "N")
 
-
-  # padroniza os codigos para comparacao
-  pad_cod_cdb <- function(cod) {
-    # texto, sem espacos nas pontas e em maiusculas ("n " -> "N")
-    cod <- toupper(trimws(as.character(cod)))
-    # texto vazio vira NA
-    cod[cod == ""] <- NA_character_
-    cod
-  }
-
   #.aj = fuste entra no ajuste:
   #altura e dap medidos e cod1/cod2 vazios ou de ajuste
   #(.c1/.c2 sao os codigos padronizados: maiusculas, sem espacos)
@@ -252,16 +244,20 @@ fit_hip <- function(bd,
     tidyr::unite(".est_estrato_idade", tidyselect::all_of(chaves_est$curtis_estrato),
                  sep = "_", remove = FALSE) %>%
     tidyr::unite(".est_estrato", tidyselect::all_of(chaves_est$scolforo_estrato),
-                 sep = "_", remove = FALSE)
+                 sep = "_", remove = FALSE) %>%
+    #o unite cria a coluna antes da primeira variavel unida: leva para o final
+    dplyr::relocate(.est_medicao, .est_talhao, .est_estrato_idade, .est_estrato,
+                    .after = dplyr::last_col())
 
   #base de ajuste: so os fustes marcados, com as variaveis dos modelos
-  base <- bd %>%
+  bd_aj <- bd %>%
     dplyr::filter(.aj) %>%
     dplyr::mutate(dg_dap = dg/dap,
                   inv_dap = 1/dap)
 
-
+  # --------------------------------------------------------------------------
   # 1. ajuste dos modelos ----------------------------------------------------
+  # --------------------------------------------------------------------------
 
   # 1.1 ajusta todos os modelos possiveis ----
 
@@ -270,28 +266,28 @@ fit_hip <- function(bd,
   hip_models <- list()
 
   #curtis por medicao (im)
-  hip_models$curtis_medicao <- base %>%
+  hip_models$curtis_medicao <- bd_aj %>%
     split(.$.est_medicao) %>%
     purrr::discard(~ nrow(.x) < n_min) %>%
     purrr::discard(~ length(unique(.x$dap)) < 2) %>%
     purrr::map(~ stats::lm(log(h) ~ inv_dap, data = .))
 
   #curtis por talhao (it + classe_idade: nao junta idades diferentes)
-  hip_models$curtis_talhao <- base %>%
+  hip_models$curtis_talhao <- bd_aj %>%
     split(.$.est_talhao) %>%
     purrr::discard(~ nrow(.x) < n_min) %>%
     purrr::discard(~ length(unique(.x$dap)) < 2) %>%
     purrr::map(~ stats::lm(log(h) ~ inv_dap, data = .))
 
   #curtis por estrato (ie + classe_idade)
-  hip_models$curtis_estrato <- base %>%
+  hip_models$curtis_estrato <- bd_aj %>%
     split(.$.est_estrato_idade) %>%
     purrr::discard(~ nrow(.x) < n_min) %>%
     purrr::discard(~ length(unique(.x$dap)) < 2) %>%
     purrr::map(~ stats::lm(log(h) ~ inv_dap, data = .))
 
   #scolforo por estrato (ie): precisa de hdom e dg, com variacao
-  hip_models$scolforo_estrato <- base %>%
+  hip_models$scolforo_estrato <- bd_aj %>%
     dplyr::filter(!is.na(dg) & dg > 0) %>%
     dplyr::filter(!is.na(hdom) & hdom > 0) %>%
     split(.$.est_estrato) %>%
@@ -328,7 +324,10 @@ fit_hip <- function(bd,
     tidyr::separate(item, into = c("modelo", "nivel"), sep = "_")
 
 
+
+  # --------------------------------------------------------------------------
   # 2. tabela de coeficientes e estatisticas ---------------------------------
+  # --------------------------------------------------------------------------
 
   #uma linha por modelo valido: coeficientes pela posicao na formula
   #(curtis: b0, b1 = inv_dap; scolforo: b0, b1 = log(hdom), b2 = log(dg_dap), b3 = inv_dap)
@@ -362,15 +361,14 @@ fit_hip <- function(bd,
     hip_coefs)
 
 
+  # --------------------------------------------------------------------------
   # 3. aplicacao do ajuste valido --------------------------------------------
+  # --------------------------------------------------------------------------
 
   #modelos ajustados, removidos e validos
   if (nrow(hip_removidos) == 0) {
     message("Nenhum modelo ajustado (poucas arvores ou pouca variacao).")
-  } else message("Modelos (ajustados / removidos / validos): ",
-          paste0(hip_removidos$modelo, "/", hip_removidos$nivel, " = ",
-                 hip_removidos$ajustados, " / ", hip_removidos$removidos, " / ",
-                 hip_removidos$validos, collapse = "; "))
+  }
 
   #remove as colunas temporarias do ajuste (a aplica_coef_hip monta as suas);
   #.aj fica para separar as arvores do ajuste no relatorio
@@ -391,33 +389,20 @@ fit_hip <- function(bd,
   #(funcao interna, em aplica_coef_hip_fun.R)
   bd <- aplica_coef_hip(bd, hip_coefs = hip_coefs, ordem = ordem)
 
-  #fustes estimados por modelo e nivel
-  rs <- bd %>%
-    dplyr::filter(!is.na(hip_model) & is.na(hobs)) %>%
-    dplyr::count(hip_model, hip_nivel)
-  if (nrow(rs) > 0) {
-    message("Fustes com altura estimada: ",
-            paste0(rs$hip_model, "/", rs$hip_nivel, " = ", rs$n, collapse = "; "))
-  }
 
-  #fustes com dap sem ajuste valido
-  n_sem <- sum(!is.na(bd$dap) & bd$dap > 0 & is.na(bd$hip_model))
-  if (n_sem > 0) {
-    warning(n_sem, " fuste(s) com dap > 0 sem ajuste valido: hest = NA.", call. = FALSE)
-  }
-
-
+  # --------------------------------------------------------------------------
   # 4. relatorio -------------------------------------------------------------
+  # --------------------------------------------------------------------------
 
   #base de ajuste com as estimativas (usada nos graficos do relatorio)
-  base <- bd %>%
+  bd_aj <- bd %>%
     dplyr::filter(.aj)
 
   #remove a coluna temporaria
   bd <- bd %>%
     dplyr::select(-.aj)
 
-  #relatorio html (opcional): usa hip_coefs, hip_removidos, base e bd
+  #relatorio html (opcional): usa hip_coefs, hip_removidos, bd_aj e bd
   if (report) {
     dir.create(path_outputs, recursive = TRUE, showWarnings = FALSE)
     out <- file.path(normalizePath(path_outputs), "ajuste_hipsometrico.html")
@@ -436,6 +421,8 @@ fit_hip <- function(bd,
     message("Relatorio salvo em: ", out)
   }
 
+
+  # --------------------------------------------------------------------------
   #guarda os modelos e a tabela de coeficientes como atributos da base
   attr(bd, "hip_models") <- hip_models
   attr(bd, "hip_coefs") <- hip_coefs

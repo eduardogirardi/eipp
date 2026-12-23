@@ -31,14 +31,14 @@ knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
 # objetos recebidos da fit_hip():
 # hip_coefs     - coeficientes e estatisticas dos modelos validos
 # hip_removidos - numero de modelos ajustados, removidos e validos por modelo/nivel
-# base    - fustes usados no ajuste, ja com hest
+# bd_aj   - fustes usados no ajuste, ja com hest
 # bd      - base final (nivel fuste)
 # model, ie, n_min - parametros usados
 
 #campo estrato (texto com as variaveis do ie)
 bd <- bd %>%
   tidyr::unite("estrato", tidyselect::all_of(ie), sep = " | ", remove = FALSE)
-base <- base %>%
+bd_aj <- bd_aj %>%
   tidyr::unite("estrato", tidyselect::all_of(ie), sep = " | ", remove = FALSE)
 ```
 
@@ -47,7 +47,7 @@ base <- base %>%
 -   **Modelo de prioridade**: `r model`
 -   **Estrato (ie)**: `r paste(ie, collapse = ", ")`
 -   **Mínimo de árvores por ajuste**: `r n_min`
--   **Árvores usadas no ajuste**: `r nrow(base)` fustes com altura e dap medidos e códigos vazios ou B, D, H, N
+-   **Árvores usadas no ajuste**: `r nrow(bd_aj)` fustes com altura e dap medidos e códigos vazios ou B, D, H, N
 
 **Ordem de aplicação**: `r if (model == "scolforo") "Scolforo (estrato) → " else ""`Curtis (medição) → Curtis (talhão) → Curtis (estrato)
 
@@ -125,7 +125,7 @@ plot_estrato <- function(x) {
     dplyr::mutate(ajuste = paste(hip_model, hip_nivel, sep = " - "))
 
   #arvores do ajuste do estrato com residuo
-  xb <- base %>%
+  xb <- bd_aj %>%
     dplyr::filter(estrato == est, !is.na(hest) & hest > 0 & !is.na(hip_model)) %>%
     dplyr::mutate(ajuste = paste(hip_model, hip_nivel, sep = " - "),
                   res = (hobs - hest) / hobs * 100)

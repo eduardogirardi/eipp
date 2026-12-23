@@ -305,15 +305,6 @@ consist_db <- function(bd,
 cod_validos_cdb <- c("A", "B", "C", "D", "F", "G", "H", "I", "M", "N",
                      "P", "Q", "T", "U", "V", "Y")
 
-# padroniza os codigos para comparacao
-pad_cod_cdb <- function(cod) {
-  # texto, sem espacos nas pontas e em maiusculas ("n " -> "N")
-  cod <- toupper(trimws(as.character(cod)))
-  # texto vazio vira NA
-  cod[cod == ""] <- NA_character_
-  cod
-}
-
 # reorganiza cod1 e cod2 conforme as regras de preenchimento
 # (recebe os codigos ja padronizados; devolve os codigos novos e, para cada
 # regra, um vetor TRUE/FALSE com as linhas em que ela foi aplicada)

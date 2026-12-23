@@ -114,15 +114,9 @@ cal_var <- function(x,
 
   # padroniza codigos qualitativos ------------------------------------------
 
-  pad_cod <- function(cod) {
-    cod <- toupper(trimws(as.character(cod)))
-    cod[cod == ""] <- NA_character_
-    cod
-  }
-
   x <- x %>%
-    dplyr::mutate(cod1 = pad_cod(cod1),
-                  cod2 = pad_cod(cod2))
+    dplyr::mutate(cod1 = pad_cod_cdb(cod1),
+                  cod2 = pad_cod_cdb(cod2))
 
 
   # calulo dap, g, h --------------------------------------------------------
