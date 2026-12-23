@@ -8,7 +8,9 @@
 
 aplica_coef_hip <- function(bd, hip_coefs, ordem){
 
-  # 1. preparacao ----
+  # --------------------------------------------------------------------------
+  # 1. preparacao ------------------------------------------------------------
+  # --------------------------------------------------------------------------
 
   #se a base ja tem alturas estimadas (saida de fit_hip ou apply_hip):
   #a altura medida (hobs) volta a ser o h de entrada

@@ -329,29 +329,34 @@ fit_hip <- function(bd,
   # 2. tabela de coeficientes e estatisticas ---------------------------------
   # --------------------------------------------------------------------------
 
-  #uma linha por modelo valido: coeficientes pela posicao na formula
-  #(curtis: b0, b1 = inv_dap; scolforo: b0, b1 = log(hdom), b2 = log(dg_dap), b3 = inv_dap)
-  #r2 na escala log (do lm); syx [m] e syx_pct [%] com as alturas na escala
-  #original: syx = raiz(soma((h - exp(ajustado))^2) / (n - numero de coeficientes))
-  #(h observado = exp(ajustado + residuo))
-  hip_coefs <- purrr::imap_dfr(hip_models, function(lst, item) {
-    purrr::imap_dfr(lst, function(m, estrato) {
-      b <- unname(stats::coef(m))
-      hobs <- exp(stats::fitted(m) + stats::residuals(m))
-      hfit <- exp(stats::fitted(m))
-      syx <- sqrt(sum((hobs - hfit)^2) / (length(hobs) - length(b)))
-      dplyr::tibble(modelo = sub("_.*", "", item),
-                    nivel = sub(".*_", "", item),
-                    estrato = estrato,
-                    #variaveis que formam o estrato, separadas por virgula
-                    chaves = paste(chaves_est[[item]], collapse = ","),
-                    n_arv = length(hobs),
-                    b0 = b[1], b1 = b[2], b2 = b[3], b3 = b[4],
-                    r2 = summary(m)$r.squared,
-                    syx = syx,
-                    syx_pct = syx / mean(hobs) * 100)
-    })
-  })
+  #uma linha por modelo valido; o lm fica guardado na coluna mod
+  hip_coefs <- purrr::imap_dfr(hip_models, ~ dplyr::tibble(item = .y,
+                                                           estrato = names(.x),
+                                                           mod = unname(.x))) %>%
+    #nome do item -> modelo e nivel ("curtis_medicao" -> "curtis" e "medicao")
+    tidyr::separate(item, into = c("modelo", "nivel"), sep = "_", remove = FALSE) %>%
+    #extrai as informacoes de cada modelo
+    dplyr::mutate(
+      #variaveis que formam o estrato, separadas por virgula
+      chaves = purrr::map_chr(item, ~ paste(chaves_est[[.x]], collapse = ",")),
+      n_arv = purrr::map_int(mod, stats::nobs),
+      #coeficientes pela posicao na formula (no curtis, b2 e b3 ficam NA)
+      #curtis: b0, b1 = inv_dap
+      #scolforo: b0, b1 = log(hdom), b2 = log(dg_dap), b3 = inv_dap
+      b0 = purrr::map_dbl(mod, ~ unname(stats::coef(.x))[1]),
+      b1 = purrr::map_dbl(mod, ~ unname(stats::coef(.x))[2]),
+      b2 = purrr::map_dbl(mod, ~ unname(stats::coef(.x))[3]),
+      b3 = purrr::map_dbl(mod, ~ unname(stats::coef(.x))[4]),
+      #r2 na escala log (do lm)
+      r2 = purrr::map_dbl(mod, ~ summary(.x)$r.squared),
+      #syx [m] e syx_pct [%] com as alturas na escala original:
+      #raiz(soma((h - exp(ajustado))^2) / (n - numero de coeficientes))
+      #(.x$model[[1]] = log(h) observado)
+      syx = purrr::map_dbl(mod, ~ sqrt(sum((exp(.x$model[[1]]) - exp(stats::fitted(.x)))^2) /
+                                         stats::df.residual(.x))),
+      syx_pct = syx / purrr::map_dbl(mod, ~ mean(exp(.x$model[[1]]))) * 100) %>%
+    #remove as colunas auxiliares
+    dplyr::select(-item, -mod)
 
   #garante as colunas mesmo sem nenhum modelo valido
   hip_coefs <- dplyr::bind_rows(
