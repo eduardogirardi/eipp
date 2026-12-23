@@ -34,8 +34,9 @@ aplica_coef_hip <- function(bd, hip_coefs, ordem){
   chaves_est <- hip_coefs %>%
     dplyr::distinct(modelo, nivel, chaves)
 
-
-  # 2. aplicacao na ordem de prioridade ----
+  # --------------------------------------------------------------------------
+  # 2. aplicacao na ordem de prioridade -------------------------------------
+  # --------------------------------------------------------------------------
 
   #colunas que recebem o ajuste escolhido
   bd <- bd %>%
@@ -96,7 +97,9 @@ aplica_coef_hip <- function(bd, hip_coefs, ordem){
   }
 
 
-  # 3. alturas ----
+  # --------------------------------------------------------------------------
+  # 3. alturas ---------------------------------------------------------------
+  # --------------------------------------------------------------------------
 
   bd <- bd %>%
     #hest pelo modelo escolhido; dap = 0 -> 0; sem ajuste -> NA

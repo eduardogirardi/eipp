@@ -173,13 +173,9 @@ apply_hip <- function(bd,
     #o ajuste usa todas as arvores medidas dos estratos (nao so os fustes sem
     #scolforo): uma parcela sem alturas aproveita as outras do talhao
     #(o aviso de fustes sem ajuste e dado no final, ja com o scolforo)
-    res_curtis <- withCallingHandlers(
-      bd %>%
-        dplyr::filter(.est_ie %in% est_sem) %>%
-        fit_hip(model = "curtis", ie = ie, im = im, it = it, n_min = n_min),
-      warning = function(w) {
-        if (grepl("sem ajuste valido", conditionMessage(w))) invokeRestart("muffleWarning")
-      })
+    res_curtis <- bd %>%
+      dplyr::filter(.est_ie %in% est_sem) %>%
+      fit_hip(model = "curtis", ie = ie, im = im, it = it, n_min = n_min)
 
     #coeficientes e modelos do curtis ajustados nesta base
     #(a fit_hip tambem testa o scolforo; aqui ele nao e usado)

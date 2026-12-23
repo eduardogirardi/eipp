@@ -71,8 +71,9 @@
 #'   \item \strong{model = "scolforo"}: scolforo estrato, curtis medição,
 #'         curtis talhão, curtis estrato.
 #' }
-#' Fustes sem ajuste válido em nenhum passo ficam com \strong{hest} = \code{NA}
-#' (a função avisa quantos são).
+#' Fustes sem ajuste válido em nenhum passo ficam com \strong{hest} = \code{NA}.
+#' A função não emite aviso nesse caso; para conferir quais são, use
+#' \code{dplyr::filter(resultado, is.na(hest))}.
 #' O Scolforo só é aplicado em fustes de parcelas com \strong{hdom} > 0 e
 #' \strong{dg} > 0.
 #'
